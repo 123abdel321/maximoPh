@@ -58,6 +58,7 @@ function entornoInit() {
     var select = [
         'documento_referencia_agrupado',
         'referencia_paz_salvo',
+        'desing_factura_pdf'
     ];
 
     var select2 = [
@@ -740,6 +741,7 @@ $(document).on('click', '#updateEntorno', function () {
         'referencia_paz_salvo': $('#referencia_paz_salvo').val(),
         // 'tasa_pronto_pago': stringToNumberFloat($('#tasa_pronto_pago').val()),
         'id_concepto_pago_none': $('#id_concepto_pago_none').val(),
+        'desing_factura_pdf': $('#desing_factura_pdf').val(),
         'id_nit_por_defecto': $('#id_nit_por_defecto').val(),
 
         'id_cuenta_ingreso': $('#id_cuenta_ingreso_entorno').val(),

@@ -49,9 +49,17 @@ class FacturacionPdf extends AbstractPrinterPdf
 	}
 
     public function view()
-	{
-		return 'pdf.facturacion.facturaciones';
-	}
+    {
+        $design = Entorno::where('nombre', 'desing_factura_pdf')->first();
+        $design = $design ? $design->valor : null;
+        // Si el entorno tiene un valor, se usa como sufijo de la vista.
+        // Si no, se mantiene la vista por defecto.
+        if ($design) {
+            return 'pdf.' . $design;
+        }
+
+        return 'pdf.facturacion.facturaciones';
+    }
 
     public function name()
 	{
@@ -166,7 +174,23 @@ class FacturacionPdf extends AbstractPrinterPdf
 				'codigo_comprobante',
 				'nombre_comprobante',
 				'consecutivo',
-				DB::raw('MAX(concepto) AS concepto'),
+				DB::raw("(
+                    SELECT dg2.concepto
+                    FROM documentos_generals dg2
+                    WHERE dg2.anulado = 0
+                    AND dg2.id_nit = cartera.id_nit
+                    AND dg2.id_cuenta = cartera.id_cuenta
+                    " . ($detallar_facturas ? "AND dg2.documento_referencia = cartera.documento_referencia" : "") . "
+                    AND dg2.id = (
+                        SELECT MIN(dg3.id)
+                        FROM documentos_generals dg3
+                        WHERE dg3.anulado = 0
+                            AND dg3.id_nit = cartera.id_nit
+                            AND dg3.id_cuenta = cartera.id_cuenta
+                            " . ($detallar_facturas ? "AND dg3.documento_referencia = cartera.documento_referencia" : "") . "
+                    )
+                    LIMIT 1
+                ) AS concepto"),
 				'fecha_manual',
 				'created_at',
 				'fecha_creacion',

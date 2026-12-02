@@ -43,7 +43,7 @@
                                 ¿Tienes alguna pregunta? <a href="https://wa.me/3508973619?text=Hola,%20necesito%20más%20información%20sobre%20maximoph" style="color: #007bff; text-decoration: none;">Contáctanos</a>.
                             </p>
                             <p style="margin: 0;">
-                                © 2024 MaximoPh. Todos los derechos reservados.
+                                © 2026 MaximoPh. Todos los derechos reservados.
                             </p>
                         </td>
                     </tr>

@@ -109,6 +109,14 @@
                                 <select name="id_concepto_pago_none" id="id_concepto_pago_none" class="form-control form-control-sm">
                                 </select>
                             </div>
+                            
+                            <div class="form-group col-12 col-sm-4 col-md-3">
+                                <label for="desing_factura_pdf">Diseño factura pdf</label>
+                                <select name="desing_factura_pdf" id="desing_factura_pdf" class="form-control form-control-sm">
+                                    <option value="facturacion.facturaciones">V1</option>
+                                    <option value="facturacion.facturaciones_v2">V2</option>
+                                </select>
+                            </div>
 
                             <div class="form-group col-12 col-sm-4 col-md-3">
                                 <label for="id_forma_pago_comprobante">Forma de pago Comprobante</label>

@@ -68,6 +68,7 @@ class EntornoController extends Controller
                 'colegios_maximo',
                 'documento_referencia_agrupado',
                 'referencia_paz_salvo',
+                'desing_factura_pdf',
                 'placetopay_url',
                 'placetopay_login',
                 'placetopay_trankey',

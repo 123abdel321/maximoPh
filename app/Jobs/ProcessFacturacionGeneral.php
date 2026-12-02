@@ -434,7 +434,7 @@ class ProcessFacturacionGeneral implements ShouldQueue
     private function generarFacturaInmueble(Facturacion $factura, $inmuebleFactura, $totalInmuebles)
     {
         $documentoReferenciaNumeroInmuebles = $this->generarDocumentoReferencia($inmuebleFactura, $totalInmuebles);
-        $coeficiente = $inmuebleFactura->coeficiente ? 'Coef: '.$inmuebleFactura->coeficiente : null;
+        $coeficiente = $inmuebleFactura->coeficiente ? 'Coef: '.number_format($inmuebleFactura->coeficiente, 2, '.', '') : null;
 
         $facturaDetalle = FacturacionDetalle::create([
             'id_factura' => $factura->id,
@@ -627,7 +627,7 @@ class ProcessFacturacionGeneral implements ShouldQueue
             ->select(
                 'IN.id_nit'
             )
-            // ->where('IN.id_nit', 1054)
+            // ->where('IN.id_nit', 1)
             ->whereRaw('CAST(valor_total AS DECIMAL) > 0');
     }
 
@@ -637,7 +637,7 @@ class ProcessFacturacionGeneral implements ShouldQueue
             ->select(
                 'CM.id_nit'
             )
-            // ->where('CM.id_nit', 1054)
+            // ->where('CM.id_nit', 1)
             ->where("CM.fecha_inicio", '<=', $fecha_facturar)
             ->where("CM.fecha_fin", '>=', $fecha_facturar);
     }
