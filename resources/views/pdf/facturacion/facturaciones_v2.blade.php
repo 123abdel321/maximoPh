@@ -72,7 +72,7 @@
             font-family: "Helvetica", "DejaVu Sans", sans-serif;
             font-size: 11px;
             line-height: 14px;
-            color: #111c16;
+            color: #1c2b2f;
             width: 100%;
         }
 
@@ -90,42 +90,42 @@
         /* ---------- Encabezado ---------- */
         .logo-img { height: 52px; max-height: 52px; }
         .empresa-nombre {
-            font-size: 17px; font-weight: bold; color: #0f1e17;
+            font-size: 17px; font-weight: bold; color: #075260;
             line-height: 1.15; padding-bottom: 3px;
         }
-        .empresa-datos { font-size: 11px; line-height: 1.45; color: #44564b; }
-        .empresa-datos b { color: #0f1e17; }
+        .empresa-datos { font-size: 11px; line-height: 1.45; color: #4a5c61; }
+        .empresa-datos b { color: #075260; }
 
         .doc-label {
             font-size: 10px; letter-spacing: 1.6px; font-weight: bold;
-            color: #047857; text-transform: uppercase;
+            color: #0a6b7c; text-transform: uppercase;
         }
         .doc-title {
-            font-size: 20px; font-weight: bold; color: #0f1e17;
+            font-size: 20px; font-weight: bold; color: #075260;
             letter-spacing: .7px; text-transform: uppercase; line-height: 1.05;
         }
         .doc-number {
             display: inline-block;
-            background-color: #0f1e17; color: #5eead4;
+            background-color: #075260; color: #a7d8d5;
             font-size: 14px; font-weight: bold; letter-spacing: .8px;
             padding: 4px 11px; border-radius: 4px;
         }
-        .doc-date-label { font-size: 10px; color: #44564b; font-weight: bold; text-transform: uppercase; letter-spacing: .8px; }
-        .doc-date-value { font-size: 12px; color: #0f1e17; font-weight: bold; }
+        .doc-date-label { font-size: 10px; color: #4a5c61; font-weight: bold; text-transform: uppercase; letter-spacing: .8px; }
+        .doc-date-value { font-size: 12px; color: #075260; font-weight: bold; }
 
         /* ---------- Total a pagar (hero) ---------- */
         .hero {
-            background-color: #ecf8f1;
-            border: 2px solid #10b981;
+            background-color: #eef4f4;
+            border: 2px solid #075260;
             border-radius: 6px;
         }
         .hero-label {
-            color: #047857; font-size: 10.5px; font-weight: bold;
+            color: #0a6b7c; font-size: 10.5px; font-weight: bold;
             letter-spacing: 2px; text-transform: uppercase;
             padding: 7px 12px 0;
         }
         .hero-amount {
-            color: #0f1e17; font-weight: bold; letter-spacing: -.4px;
+            color: #075260; font-weight: bold; letter-spacing: -.4px;
             font-size: 28px; line-height: 32px; padding: 1px 12px 2px;
         }
         .hero-badge { padding: 0 12px 6px; }
@@ -134,65 +134,65 @@
             display: inline-block; padding: 2px 10px; border-radius: 10px;
             font-size: 10px; font-weight: bold; letter-spacing: .8px; text-transform: uppercase;
         }
-        .badge-ok   { background-color: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
-        .badge-pend { background-color: #fff1d6; color: #8a4f00; border: 1px solid #f2cf8a; }
+        .badge-ok   { background-color: #d6ebe8; color: #075260; border: 1px solid #7fb8b4; }
+        .badge-pend { background-color: #f3ece0; color: #8a5a1a; border: 1px solid #d9c39a; }
 
-        .hero-dates td { padding: 4px 12px; font-size: 10.5px; border-top: 1px solid #b9d3c4; }
-        .hero-dates .dl { color: #047857; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: .4px; }
-        .hero-dates .dv { color: #111c16; font-weight: bold; text-align: right; font-size: 11.5px; }
-        .hero-dates .dv-warn { color: #b45309; font-size: 12px; }
+        .hero-dates td { padding: 4px 12px; font-size: 10.5px; border-top: 1px solid #b8cfce; }
+        .hero-dates .dl { color: #0a6b7c; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: .4px; }
+        .hero-dates .dv { color: #1c2b2f; font-weight: bold; text-align: right; font-size: 11.5px; }
+        .hero-dates .dv-warn { color: #8a5a1a; font-size: 12px; }
 
         /* ---------- Tarjetas ---------- */
         .card {
-            border: 1px solid #b9d3c4;
+            border: 1px solid #b8cfce;
             border-radius: 5px;
             background-color: #ffffff;
         }
         .card-head {
-            background-color: #e7f3ec;
-            border-bottom: 2px solid #10b981;
+            background-color: #e4eeed;
+            border-bottom: 2px solid #075260;
             padding: 5px 12px;
             font-size: 10px; font-weight: bold; letter-spacing: 1.1px;
-            color: #0f1e17; text-transform: uppercase;
+            color: #075260; text-transform: uppercase;
         }
         .owner-name {
             padding: 6px 12px 2px;
-            font-size: 14px; font-weight: bold; color: #0f1e17; line-height: 17px;
+            font-size: 14px; font-weight: bold; color: #075260; line-height: 17px;
         }
         .kv td { font-size: 11px; padding: 2px 12px; vertical-align: top; }
         .kv .k {
-            color: #44564b; font-weight: bold; font-size: 10px;
+            color: #4a5c61; font-weight: bold; font-size: 10px;
             text-transform: uppercase; letter-spacing: .35px; width: 84px;
         }
-        .kv .v { color: #111c16; }
-        .kv .v-strong { font-weight: bold; color: #0f1e17; font-size: 12px; }
+        .kv .v { color: #1c2b2f; }
+        .kv .v-strong { font-weight: bold; color: #075260; font-size: 12px; }
 
         /* ---------- Detalle de conceptos ---------- */
         .section-title {
             font-size: 11px; font-weight: bold; letter-spacing: 1.6px;
-            color: #0f1e17; text-transform: uppercase; padding: 0 0 4px 2px;
+            color: #075260; text-transform: uppercase; padding: 0 0 4px 2px;
         }
-        .detail { border: 1px solid #b9d3c4; border-radius: 5px; }
+        .detail { border: 1px solid #b8cfce; border-radius: 5px; }
         .detail thead th {
-            background-color: #0f1e17; color: #ffffff;
+            background-color: #075260; color: #ffffff;
             font-size: 9px; font-weight: bold; letter-spacing: .4px;
             text-transform: uppercase; padding: 6px 8px;
-            border-right: 1px solid #2d5240;
+            border-right: 1px solid #1a6b78;
         }
         .detail thead th:last-child { border-right: none; }
         .detail tbody td {
             padding: 6px 8px; font-size: 11.5px;
             line-height: 14px;
-            border-bottom: 1px solid #dbe7df; color: #111c16;
+            border-bottom: 1px solid #dbe6e5; color: #1c2b2f;
             word-wrap: break-word;
         }
-        .detail tbody tr.zebra td { background-color: #f2f8f4; }
+        .detail tbody tr.zebra td { background-color: #f3f7f7; }
         .detail .num { text-align: right; }
-        .detail .concepto { font-weight: bold; color: #0f1e17; }
-        .detail .muted { color: #44564b; }
+        .detail .concepto { font-weight: bold; color: #075260; }
+        .detail .muted { color: #4a5c61; }
         .detail tr.total-row td {
-            background-color: #d1fae5; color: #065f46; font-weight: bold;
-            border-top: 2px solid #10b981; border-bottom: none; font-size: 11.5px;
+            background-color: #d6ebe8; color: #075260; font-weight: bold;
+            border-top: 2px solid #075260; border-bottom: none; font-size: 11.5px;
             padding: 6px 8px;
         }
         .tabla-paginada tbody tr { page-break-inside: avoid; }
@@ -201,38 +201,38 @@
         /* ---------- Cómo pagar ---------- */
         .qr-img { width: 96px; height: 96px; }
         .qr-caption {
-            font-size: 9.5px; color: #0f1e17; text-transform: uppercase;
+            font-size: 9.5px; color: #075260; text-transform: uppercase;
             font-weight: bold; padding-top: 4px; white-space: nowrap;
         }
         .note-text {
-            font-size: 11px; line-height: 15px; color: #2b3b31; word-wrap: break-word;
-            border-left: 3px solid #10b981; padding: 1px 0 1px 9px;
+            font-size: 11px; line-height: 15px; color: #2b3b3f; word-wrap: break-word;
+            border-left: 3px solid #075260; padding: 1px 0 1px 9px;
         }
-        .note-text .hl { color: #0f1e17; font-size: 11.5px; }
+        .note-text .hl { color: #075260; font-size: 11.5px; }
 
         /* ---------- Estado de cuenta ---------- */
-        .acct { border: 1px solid #b9d3c4; border-radius: 5px; }
+        .acct { border: 1px solid #b8cfce; border-radius: 5px; }
         .acct .acct-head td {
-            background-color: #e7f3ec; border-bottom: 2px solid #10b981;
+            background-color: #e4eeed; border-bottom: 2px solid #075260;
             padding: 5px 12px; font-size: 10px; font-weight: bold;
-            letter-spacing: 1.1px; color: #0f1e17; text-transform: uppercase;
+            letter-spacing: 1.1px; color: #075260; text-transform: uppercase;
         }
         .acct .row td {
             padding: 6px 12px; font-size: 11.5px;
-            border-bottom: 1px solid #e3ede7; color: #2b3b31;
+            border-bottom: 1px solid #e3edec; color: #2b3b3f;
         }
-        .acct .row td.val { text-align: right; font-weight: bold; color: #111c16; font-size: 11.5px; }
-        .acct .row.disc td { color: #047857; font-weight: bold; }
-        .acct .row.disc td.val { color: #047857; }
-        .acct .row.disc-total td { background-color: #d1fae5; color: #065f46; font-weight: bold; }
-        .acct .row.disc-total td.val { color: #065f46; font-size: 12px; }
+        .acct .row td.val { text-align: right; font-weight: bold; color: #1c2b2f; font-size: 11.5px; }
+        .acct .row.disc td { color: #0a6b7c; font-weight: bold; }
+        .acct .row.disc td.val { color: #0a6b7c; }
+        .acct .row.disc-total td { background-color: #d6ebe8; color: #075260; font-weight: bold; }
+        .acct .row.disc-total td.val { color: #075260; font-size: 12px; }
         .acct .grand td {
-            background-color: #d1fae5; color: #065f46; font-weight: bold;
+            background-color: #d6ebe8; color: #075260; font-weight: bold;
             font-size: 11.5px; padding: 7px 12px;
         }
         .acct .grand td.val {
             text-align: right; font-size: 14px;
-            color: #0f1e17; padding-right: 13px;
+            color: #075260; padding-right: 13px;
         }
 
         /* ---------- Pie de página ---------- */
@@ -245,13 +245,13 @@
             height: 60px;
         }
         .footer .f-line {
-            border-top: 2.5px solid #10b981;
+            border-top: 2.5px solid #075260;
             font-size: 1px; line-height: 1px; height: 1px;
         }
         .footer-logo  { height: 22px; vertical-align: middle; margin-right: 4px; }
-        .footer-brand { font-size: 10.5px; font-weight: bold; color: #0f1e17; }
-        .footer-sub   { font-size: 9.5px; color: #44564b; }
-        .footer-meta  { font-size: 9.5px; color: #44564b; line-height: 12px; }
+        .footer-brand { font-size: 10.5px; font-weight: bold; color: #075260; }
+        .footer-sub   { font-size: 9.5px; color: #4a5c61; }
+        .footer-meta  { font-size: 9.5px; color: #4a5c61; line-height: 12px; }
     </style>
 </head>
 
