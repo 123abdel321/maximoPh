@@ -272,8 +272,9 @@ class EstadoCuentaController extends Controller
             }
 
             $inicioMes = Carbon::now()->startOfMonth()->format('Y-m-d');
-            $facturasMesDescuento = $this->getFacturaMes($nit->id, $inicioMes, $inicioMes);
-
+            $hoy = Carbon::now()->format('Y-m-d');
+            $facturasMesDescuento = $this->getFacturaMes($nit->id, $inicioMes, $hoy);
+            
             $data['total_descuento'] = $facturasMesDescuento ? $facturasMesDescuento->descuento : 0;
     
             $extractos = (new Extracto(//TRAER CUENTAS POR COBRAR
@@ -619,11 +620,13 @@ class EstadoCuentaController extends Controller
                 0 AS aprobado,
                 SUM(FD.valor) AS subtotal,
 
-                -- Calcula si aplica descuento
+                -- Calcula si aplica descuento (compara HOY contra la fecha real de la factura)
                 CASE
-                    WHEN DATEDIFF('{$fechaManual}', '{$inicioMes}') < CF.dias_pronto_pago THEN 
-                        CASE 
-                            WHEN CF.valor_fijo_pronto_pago IS NOT NULL AND CF.valor_fijo_pronto_pago > 0 
+                    WHEN DATEDIFF('{$fechaManual}', FD.fecha_manual) >= 0
+                        AND DATEDIFF('{$fechaManual}', FD.fecha_manual) < CF.dias_pronto_pago
+                    THEN
+                        CASE
+                            WHEN CF.valor_fijo_pronto_pago IS NOT NULL AND CF.valor_fijo_pronto_pago > 0
                                 THEN CF.valor_fijo_pronto_pago
                             ELSE ROUND(SUM(FD.valor) * (CF.porcentaje_pronto_pago / 100), 0)
                         END
@@ -632,20 +635,22 @@ class EstadoCuentaController extends Controller
 
                 -- Calcula valor total
                 CASE
-                    WHEN DATEDIFF('{$fechaManual}', '{$inicioMes}') < CF.dias_pronto_pago THEN 
+                    WHEN DATEDIFF('{$fechaManual}', FD.fecha_manual) >= 0
+                        AND DATEDIFF('{$fechaManual}', FD.fecha_manual) < CF.dias_pronto_pago
+                    THEN
                         SUM(FD.valor) - (
-                            CASE 
-                                WHEN CF.valor_fijo_pronto_pago IS NOT NULL AND CF.valor_fijo_pronto_pago > 0 
+                            CASE
+                                WHEN CF.valor_fijo_pronto_pago IS NOT NULL AND CF.valor_fijo_pronto_pago > 0
                                     THEN CF.valor_fijo_pronto_pago
                                 ELSE (SUM(FD.valor) * (CF.porcentaje_pronto_pago / 100))
                             END
                         )
                     ELSE SUM(FD.valor)
                 END AS valor_total
-                
+
             FROM
                 facturacion_detalles FD
-                
+
             LEFT JOIN facturacions FA ON FD.id_factura = FA.id
             LEFT JOIN concepto_facturacions CF ON FD.id_concepto_facturacion = CF.id
 
@@ -653,12 +658,12 @@ class EstadoCuentaController extends Controller
                 AND FD.fecha_manual = '{$inicioMes}'
                 AND FD.id_concepto_facturacion IS NOT NULL
                 AND FD.naturaleza_opuesta = 0
-                
+
             GROUP BY FD.id_cuenta_por_cobrar
         ");
 
         $facturas = collect($facturas);
-        
+
         if (!count($facturas)) return false;
 
         $data = (object)[
@@ -678,9 +683,9 @@ class EstadoCuentaController extends Controller
                 $factura->descuento = 0;
             }
 
-            $data->subtotal+= $factura->subtotal;
-            $data->descuento+= $factura->descuento;
-            $data->valor_total+= $factura->valor_total;
+            $data->subtotal += $factura->subtotal;
+            $data->descuento += $factura->descuento;
+            $data->valor_total += $factura->valor_total;
             $data->detalle[$factura->id_cuenta_por_cobrar] = $factura;
         }
 

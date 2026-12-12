@@ -62,17 +62,37 @@
         $has_descuentos = !empty($pronto_pago) && !empty($descuentos) && count($descuentos) > 0;
 
         $logoLocal = public_path('img/logo_contabilidad.png');
+
+        // ---------- Imagen de temporada (OPCIONAL) ----------
+        // Pasa desde el controlador:
+        //   'imagenTemporada' => public_path('img/temporada/navidad.png')   (ruta local, URL o data:image/...)
+        //   'saludoTemporada' => 'Oasis de Alameda les desea una feliz Navidad y un próspero año.'
+        // Si no se envía, la columna simplemente no aparece y las otras se reparten el ancho.
+        $imgTemporada   = $imagenTemporada ?? null;
+        $saludoTemporada = $saludoTemporada ?? '';
+        $has_season     = !empty($imgTemporada);
+
+        // ---------- Columnas de la fila inferior (ancho proporcional) ----------
+        $cols = [];
+        if ($has_season) $cols[] = ['k' => 'season', 'w' => 24];
+        if ($has_left)   $cols[] = ['k' => 'pay',    'w' => 30];
+        if ($show_estado) $cols[] = ['k' => 'est',   'w' => 46];
+        $sumW = array_sum(array_column($cols, 'w')) ?: 1;
+
+        // Zebra del estado de cuenta (filas impares con fondo suave)
+        $z  = 0;
+        $zb = function () use (&$z) { $z++; return ($z % 2) ? 'odd' : ''; };
     @endphp
 
     <style>
-        @page { margin: 16px 24px 92px 24px; }
+        @page { margin: 26px 24px 92px 24px; }
 
         body {
             margin: 0;
             font-family: "Helvetica", "DejaVu Sans", sans-serif;
             font-size: 11px;
             line-height: 14px;
-            color: #1c2b2f;
+            color: #182f49;
             width: 100%;
         }
 
@@ -84,156 +104,117 @@
         .t-center { text-align: center; }
         .t-right  { text-align: right; }
         .top      { vertical-align: top; }
-        .spacer    { height: 10px; font-size: 1px; line-height: 1px; }
+        .spacer    { height: 12px; font-size: 1px; line-height: 1px; }
         .spacer-sm { height: 6px;  font-size: 1px; line-height: 1px; }
+
+        /* ---------- Barra superior (todas las páginas) ---------- */
+        .topbar {
+            position: fixed;
+            top: -26px;
+            left: -24px;
+            width: 1000px;
+            height: 8px;
+            background-color: #143662;
+        }
+
+        /* ---------- Títulos de tarjeta ---------- */
+        .h2 {
+            font-size: 10.5px; font-weight: bold; letter-spacing: 1px;
+            text-transform: uppercase; color: #20558d; padding-bottom: 6px;
+        }
 
         /* ---------- Encabezado ---------- */
         .logo-img { height: 52px; max-height: 52px; }
         .empresa-nombre {
-            font-size: 17px; font-weight: bold; color: #075260;
+            font-size: 16px; font-weight: bold; color: #20558d;
             line-height: 1.15; padding-bottom: 3px;
         }
-        .empresa-datos { font-size: 11px; line-height: 1.45; color: #4a5c61; }
-        .empresa-datos b { color: #075260; }
+        .empresa-datos { font-size: 10.5px; line-height: 1.45; color: #182f49; }
+        .empresa-datos b { color: #143662; }
 
-        .doc-label {
-            font-size: 10px; letter-spacing: 1.6px; font-weight: bold;
-            color: #0a6b7c; text-transform: uppercase;
-        }
-        .doc-title {
-            font-size: 20px; font-weight: bold; color: #075260;
-            letter-spacing: .7px; text-transform: uppercase; line-height: 1.05;
-        }
-        .doc-number {
-            display: inline-block;
-            background-color: #075260; color: #a7d8d5;
-            font-size: 14px; font-weight: bold; letter-spacing: .8px;
-            padding: 4px 11px; border-radius: 4px;
-        }
-        .doc-date-label { font-size: 10px; color: #4a5c61; font-weight: bold; text-transform: uppercase; letter-spacing: .8px; }
-        .doc-date-value { font-size: 12px; color: #075260; font-weight: bold; }
-
-        /* ---------- Total a pagar (hero) ---------- */
-        .hero {
-            background-color: #eef4f4;
-            border: 2px solid #075260;
-            border-radius: 6px;
-        }
-        .hero-label {
-            color: #0a6b7c; font-size: 10.5px; font-weight: bold;
-            letter-spacing: 2px; text-transform: uppercase;
-            padding: 7px 12px 0;
-        }
-        .hero-amount {
-            color: #075260; font-weight: bold; letter-spacing: -.4px;
-            font-size: 28px; line-height: 32px; padding: 1px 12px 2px;
-        }
-        .hero-badge { padding: 0 12px 6px; }
-
-        .badge {
-            display: inline-block; padding: 2px 10px; border-radius: 10px;
-            font-size: 10px; font-weight: bold; letter-spacing: .8px; text-transform: uppercase;
-        }
-        .badge-ok   { background-color: #d6ebe8; color: #075260; border: 1px solid #7fb8b4; }
-        .badge-pend { background-color: #f3ece0; color: #8a5a1a; border: 1px solid #d9c39a; }
-
-        .hero-dates td { padding: 4px 12px; font-size: 10.5px; border-top: 1px solid #b8cfce; }
-        .hero-dates .dl { color: #0a6b7c; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: .4px; }
-        .hero-dates .dv { color: #1c2b2f; font-weight: bold; text-align: right; font-size: 11.5px; }
-        .hero-dates .dv-warn { color: #8a5a1a; font-size: 12px; }
+        .doc-title { font-size: 24px; font-weight: bold; color: #20558d; line-height: 1.1; }
+        .doc-sub   { font-size: 12px; font-weight: bold; color: #182f49; padding-top: 3px; }
 
         /* ---------- Tarjetas ---------- */
         .card {
-            border: 1px solid #b8cfce;
-            border-radius: 5px;
+            border: 1px solid #d2e0ef;
+            border-radius: 9px;
+            padding: 12px 14px;
             background-color: #ffffff;
         }
-        .card-head {
-            background-color: #e4eeed;
-            border-bottom: 2px solid #075260;
-            padding: 5px 12px;
-            font-size: 10px; font-weight: bold; letter-spacing: 1.1px;
-            color: #075260; text-transform: uppercase;
+        .card-owner   { background-color: #edf4fc; }
+        .card-balance { background-color: #143662; border: 1px solid #143662; color: #ffffff; }
+
+        .owner-name { font-size: 15px; font-weight: bold; color: #182f49; line-height: 18px; padding-bottom: 2px; }
+        .owner-line { font-size: 11px; line-height: 15px; color: #182f49; }
+
+        /* ---------- Total a pagar ---------- */
+        .card-balance .h2 { color: #d8e9ff; }
+        .hero-amount { color: #ffffff; font-weight: bold; font-size: 30px; line-height: 34px; letter-spacing: -.3px; }
+        .hero-badge  { text-align: right; }
+
+        .badge {
+            display: inline-block; padding: 3px 11px; border-radius: 10px;
+            font-size: 10px; font-weight: bold;
         }
-        .owner-name {
-            padding: 6px 12px 2px;
-            font-size: 14px; font-weight: bold; color: #075260; line-height: 17px;
-        }
-        .kv td { font-size: 11px; padding: 2px 12px; vertical-align: top; }
-        .kv .k {
-            color: #4a5c61; font-weight: bold; font-size: 10px;
-            text-transform: uppercase; letter-spacing: .35px; width: 84px;
-        }
-        .kv .v { color: #1c2b2f; }
-        .kv .v-strong { font-weight: bold; color: #075260; font-size: 12px; }
+        .badge-ok   { background-color: #d8e9ff; color: #143662; }
+        .badge-pend { background-color: #f6e3bf; color: #7a4a0a; }
+
+        .hero-dates td { padding: 3px 0; font-size: 11px; color: #ffffff; }
+        .hero-dates .dv { text-align: right; font-weight: bold; }
 
         /* ---------- Detalle de conceptos ---------- */
         .section-title {
-            font-size: 11px; font-weight: bold; letter-spacing: 1.6px;
-            color: #075260; text-transform: uppercase; padding: 0 0 4px 2px;
+            font-size: 10.5px; font-weight: bold; letter-spacing: 1px;
+            color: #20558d; text-transform: uppercase; padding: 0 0 5px 1px;
         }
-        .detail { border: 1px solid #b8cfce; border-radius: 5px; }
+        .detail { border: 1px solid #d2e0ef; border-radius: 6px; }
         .detail thead th {
-            background-color: #075260; color: #ffffff;
-            font-size: 9px; font-weight: bold; letter-spacing: .4px;
-            text-transform: uppercase; padding: 6px 8px;
-            border-right: 1px solid #1a6b78;
+            background-color: #20558d; color: #ffffff;
+            font-size: 9.5px; font-weight: bold;
+            padding: 7px 8px;
         }
-        .detail thead th:last-child { border-right: none; }
         .detail tbody td {
-            padding: 6px 8px; font-size: 11.5px;
+            padding: 7px 8px; font-size: 11.5px;
             line-height: 14px;
-            border-bottom: 1px solid #dbe6e5; color: #1c2b2f;
+            border-bottom: 1px solid #d2e0ef; color: #182f49;
             word-wrap: break-word;
         }
-        .detail tbody tr.zebra td { background-color: #f3f7f7; }
-        .detail .num { text-align: right; }
-        .detail .concepto { font-weight: bold; color: #075260; }
-        .detail .muted { color: #4a5c61; }
+        .detail .num { text-align: right; white-space: nowrap; }
+        .detail .concepto { font-weight: bold; }
+        .detail .muted { color: #182f49; }
         .detail tr.total-row td {
-            background-color: #d6ebe8; color: #075260; font-weight: bold;
-            border-top: 2px solid #075260; border-bottom: none; font-size: 11.5px;
-            padding: 6px 8px;
+            background-color: #edf4fc; color: #143662; font-weight: bold;
+            border-bottom: none; font-size: 11.5px;
         }
         .tabla-paginada tbody tr { page-break-inside: avoid; }
         .tabla-paginada { table-layout: fixed; }
 
-        /* ---------- Cómo pagar ---------- */
-        .qr-img { width: 96px; height: 96px; }
+        /* ---------- Fila inferior ---------- */
+        .season-img { width: 135px; }
+        .season-caption { font-size: 10.5px; font-weight: bold; line-height: 14px; color: #182f49; padding-top: 6px; }
+
+        .qr-img { width: 92px; height: 92px; }
         .qr-caption {
-            font-size: 9.5px; color: #075260; text-transform: uppercase;
-            font-weight: bold; padding-top: 4px; white-space: nowrap;
+            font-size: 9px; color: #20558d; text-transform: uppercase;
+            font-weight: bold; padding-top: 3px;
         }
-        .note-text {
-            font-size: 11px; line-height: 15px; color: #2b3b3f; word-wrap: break-word;
-            border-left: 3px solid #075260; padding: 1px 0 1px 9px;
+        .note-text { font-size: 11px; line-height: 15px; color: #182f49; word-wrap: break-word; }
+        .note-text .hl, .bank .hl { color: #143662; font-size: 11.5px; }
+        .bank {
+            background-color: #edf4fc; border-radius: 6px;
+            padding: 8px 9px; font-size: 11px; line-height: 15px; color: #182f49;
+            word-wrap: break-word;
         }
-        .note-text .hl { color: #075260; font-size: 11.5px; }
 
         /* ---------- Estado de cuenta ---------- */
-        .acct { border: 1px solid #b8cfce; border-radius: 5px; }
-        .acct .acct-head td {
-            background-color: #e4eeed; border-bottom: 2px solid #075260;
-            padding: 5px 12px; font-size: 10px; font-weight: bold;
-            letter-spacing: 1.1px; color: #075260; text-transform: uppercase;
-        }
-        .acct .row td {
-            padding: 6px 12px; font-size: 11.5px;
-            border-bottom: 1px solid #e3edec; color: #2b3b3f;
-        }
-        .acct .row td.val { text-align: right; font-weight: bold; color: #1c2b2f; font-size: 11.5px; }
-        .acct .row.disc td { color: #0a6b7c; font-weight: bold; }
-        .acct .row.disc td.val { color: #0a6b7c; }
-        .acct .row.disc-total td { background-color: #d6ebe8; color: #075260; font-weight: bold; }
-        .acct .row.disc-total td.val { color: #075260; font-size: 12px; }
-        .acct .grand td {
-            background-color: #d6ebe8; color: #075260; font-weight: bold;
-            font-size: 11.5px; padding: 7px 12px;
-        }
-        .acct .grand td.val {
-            text-align: right; font-size: 14px;
-            color: #075260; padding-right: 13px;
-        }
+        .acct { width: 100%; }
+        .acct td { padding: 6px 8px; font-size: 11px; color: #182f49; }
+        .acct td.val { text-align: right; font-weight: bold; white-space: nowrap; }
+        .acct tr.odd td { background-color: #edf4fc; }
+        .acct tr.strong td { font-weight: bold; color: #143662; }
+        .acct tr.grand td { background-color: #edf4fc; font-weight: bold; color: #143662; font-size: 12px; padding: 8px; }
+        .acct tr.grand td.val { font-size: 14px; }
 
         /* ---------- Pie de página ---------- */
         .footer {
@@ -245,22 +226,24 @@
             height: 60px;
         }
         .footer .f-line {
-            border-top: 2.5px solid #075260;
+            border-top: 1px solid #d2e0ef;
             font-size: 1px; line-height: 1px; height: 1px;
         }
-        .footer-logo  { height: 22px; vertical-align: middle; margin-right: 4px; }
-        .footer-brand { font-size: 10.5px; font-weight: bold; color: #075260; }
+        .footer-logo  { height: 20px; vertical-align: middle; margin-right: 4px; }
+        .footer-brand { font-size: 10.5px; font-weight: bold; color: #182f49; }
         .footer-sub   { font-size: 9.5px; color: #4a5c61; }
         .footer-meta  { font-size: 9.5px; color: #4a5c61; line-height: 12px; }
     </style>
 </head>
 
 <body>
+    <div class="topbar">&nbsp;</div>
+
     {{-- ================= ENCABEZADO (se repite en cada página) ================= --}}
     <table>
         <thead>
             <tr>
-                <td style="padding-top: 8px;">
+                <td style="padding-top: 4px;">
                     <table>
                         <tr>
                             <td style="width: 60%;">
@@ -287,13 +270,8 @@
                             </td>
 
                             <td class="t-right" style="width: 40%; padding-left: 9px;">
-                                <div class="doc-label">Documento</div>
-                                <div class="doc-title">Cuenta de Cobro</div>
-                                <div class="spacer-sm">&nbsp;</div>
-                                <div class="doc-number"># {{ $totales->consecutivo }}</div>
-                                <div style="height: 5px; font-size: 1px; line-height: 1px;">&nbsp;</div>
-                                <span class="doc-date-label">Periodo&nbsp;</span>
-                                <span class="doc-date-value">{{ str_replace(' - ', ' ', $totales->fecha_texto) }}</span>
+                                <div class="doc-title">Cuenta de cobro</div>
+                                <div class="doc-sub">N.º {{ $totales->consecutivo }} / {{ str_replace(' - ', ' ', $totales->fecha_texto) }}</div>
                             </td>
                         </tr>
                     </table>
@@ -307,86 +285,56 @@
     <table>
         <tr><td class="spacer"></td></tr>
         <tr>
-            <td class="top" style="width: 55%; padding-right: 6px;">
-                <div class="card" style="height: 150px;">
-                    <table>
-                        <tr><td class="card-head">Propietario</td></tr>
-                        <tr><td class="owner-name">{{ $nit->nombre_nit }}</td></tr>
-                        <tr>
-                            <td>
-                                <table class="kv">
-                                    <tr>
-                                        <td class="k">Documento</td>
-                                        <td class="v">{{ $nit->tipo_documento }} N° {{ $nit->numero_documento }}</td>
-                                    </tr>
-                                    @if($nit->apartamentos)
-                                    <tr>
-                                        <td class="k">Inmueble(s)</td>
-                                        <td class="v v-strong">{{ $nit->apartamentos }}</td>
-                                    </tr>
-                                    @endif
-                                    @if($nit->direccion)
-                                    <tr>
-                                        <td class="k">Dirección</td>
-                                        <td class="v">{{ $nit->direccion }}@if($nit->ciudad) — {{ $nit->ciudad }}@endif</td>
-                                    </tr>
-                                    @endif
-                                    @if($nit->telefono)
-                                    <tr>
-                                        <td class="k">Teléfono</td>
-                                        <td class="v">{{ $nit->telefono }}</td>
-                                    </tr>
-                                    @endif
-                                    @if($nit->email)
-                                    <tr>
-                                        <td class="k">Email</td>
-                                        <td class="v">{{ $nit->email }}</td>
-                                    </tr>
-                                    @endif
-                                </table>
-                            </td>
-                        </tr>
-                    </table>
+            <td class="top" style="width: 58%; padding-right: 6px;">
+                <div class="card card-owner" style="height: 100px;">
+                    <div class="h2">Propietario</div>
+                    <div class="owner-name">{{ $nit->nombre_nit }}</div>
+                    @if($nit->apartamentos)
+                        <div class="owner-line">{{ $nit->apartamentos }}</div>
+                    @endif
+                    <div class="owner-line">{{ $nit->tipo_documento }} N.º {{ $nit->numero_documento }}</div>
+                    @if($nit->telefono || $nit->email)
+                        <div class="owner-line">{{ $nit->telefono }}@if($nit->telefono && $nit->email) &nbsp;·&nbsp; @endif{{ $nit->email }}</div>
+                    @endif
+                    @if($nit->direccion)
+                        <div class="owner-line">{{ $nit->direccion }}@if($nit->ciudad) — {{ $nit->ciudad }}@endif</div>
+                    @endif
                 </div>
             </td>
 
-            <td class="top" style="width: 45%; padding-left: 6px;">
-                <div class="hero">
+            <td class="top" style="width: 42%; padding-left: 6px;">
+                <div class="card card-balance" style="height: 100px;">
+                    <div class="h2">Total a pagar</div>
                     <table>
-                        <tr><td class="hero-label">Total a pagar</td></tr>
-                        <tr><td class="hero-amount">$ {{ $fmt($totales->saldo_final) }}</td></tr>
                         <tr>
+                            <td class="hero-amount">$ {{ $fmt($totales->saldo_final) }}</td>
                             <td class="hero-badge">
                                 @if($aFavor)
                                     <span class="badge badge-ok">Saldo a favor</span>
                                 @elseif($alDia)
                                     <span class="badge badge-ok">Al día</span>
                                 @else
-                                    <span class="badge badge-pend">Pendiente de pago</span>
+                                    <span class="badge badge-pend">Pendiente</span>
                                 @endif
                             </td>
                         </tr>
-                        @if(!empty($totales->fecha_manual) || !empty($totales->fecha_plazo))
+                    </table>
+                    @if(!empty($totales->fecha_manual) || !empty($totales->fecha_plazo))
+                    <table class="hero-dates" style="margin-top: 6px;">
+                        @if(!empty($totales->fecha_manual))
                         <tr>
-                            <td>
-                                <table class="hero-dates">
-                                    @if(!empty($totales->fecha_manual))
-                                    <tr>
-                                        <td class="dl">Expedición</td>
-                                        <td class="dv">{{ $fecha($totales->fecha_manual) }}</td>
-                                    </tr>
-                                    @endif
-                                    @if(!empty($totales->fecha_plazo))
-                                    <tr>
-                                        <td class="dl">Pague hasta</td>
-                                        <td class="dv dv-warn">{{ $fecha($totales->fecha_plazo) }}</td>
-                                    </tr>
-                                    @endif
-                                </table>
-                            </td>
+                            <td>Expedición</td>
+                            <td class="dv">{{ $fecha($totales->fecha_manual) }}</td>
+                        </tr>
+                        @endif
+                        @if(!empty($totales->fecha_plazo))
+                        <tr>
+                            <td>Pague hasta</td>
+                            <td class="dv">{{ $fecha($totales->fecha_plazo) }}</td>
                         </tr>
                         @endif
                     </table>
+                    @endif
                 </div>
             </td>
         </tr>
@@ -413,7 +361,7 @@
                         </thead>
                         <tbody>
                             @foreach ($cuentas as $cuenta)
-                                <tr class="{{ $loop->even ? 'zebra' : '' }}">
+                                <tr>
                                     <td class="concepto">{{ $short($cuenta->concepto, 50) }}</td>
                                     <td class="muted">{{ $periodo($cuenta->documento_referencia) }}</td>
                                     <td class="num">{{ $fmt($cuenta->saldo_anterior) }}</td>
@@ -424,7 +372,7 @@
                             @endforeach
 
                             <tr class="total-row">
-                                <td>TOTAL</td>
+                                <td>Total</td>
                                 <td>{{ count($cuentas) }} {{ count($cuentas) == 1 ? 'ítem' : 'ítems' }}</td>
                                 <td class="num">{{ $fmt($totales->saldo_anterior) }}</td>
                                 <td class="num">{{ $fmt($totales->total_facturas) }}</td>
@@ -438,95 +386,100 @@
         </tr>
     </table>
 
-    {{-- ================= CÓMO PAGAR + ESTADO DE CUENTA ================= --}}
-    @if($has_left || $show_estado)
+    {{-- ================= IMAGEN DE TEMPORADA + CÓMO PAGAR + ESTADO DE CUENTA ================= --}}
+    @if(count($cols))
     <table style="page-break-inside: avoid;">
-        <tr><td class="spacer"></td></tr>
+        <tr><td class="spacer" colspan="{{ count($cols) }}"></td></tr>
         <tr>
-            @if($has_left)
-            <td class="top" style="{{ $show_estado ? 'width: 52%; padding-right: 7px;' : 'width: 100%;' }}">
+            @foreach($cols as $c)
+            <td class="top" style="width: {{ round($c['w'] / $sumW * 100, 2) }}%; padding-left: {{ $loop->first ? 0 : 5 }}px; padding-right: {{ $loop->last ? 0 : 5 }}px;">
+
+                {{-- ---- Imagen de temporada ---- --}}
+                @if($c['k'] === 'season')
+                <div class="card t-center">
+                    <img src="{{ $imgTemporada }}" class="season-img" alt="">
+                    @if(!empty($saludoTemporada))
+                        <div class="season-caption">{{ $saludoTemporada }}</div>
+                    @endif
+                </div>
+
+                {{-- ---- Cómo pagar ---- --}}
+                @elseif($c['k'] === 'pay')
                 <div class="card">
-                    <table>
-                        <tr><td class="card-head" colspan="2">Cómo pagar</td></tr>
-                        <tr>
-                            @if($has_qr)
-                            <td class="t-center top" style="width: 120px; padding: 9px 5px 8px 10px;">
-                                <img src="{{ $qrFactura }}" class="qr-img" alt="QR">
-                                <div class="qr-caption">Escanea para pagar</div>
-                            </td>
-                            @endif
-                            <td class="top" style="padding: 9px 10px 8px 6px;">
-                                @if($has_texto1)
-                                    <div class="note-text">{!! $nota($texto_1) !!}</div>
-                                @endif
-                                @if($has_texto1 && $has_texto2)
-                                    <div class="spacer-sm">&nbsp;</div>
-                                @endif
-                                @if($has_texto2)
-                                    <div class="note-text">{!! $nota($texto_2) !!}</div>
-                                @endif
-                            </td>
+                    <div class="h2">Cómo pagar</div>
+                    @if($has_qr)
+                        <div class="t-center">
+                            <img src="{{ $qrFactura }}" class="qr-img" alt="QR">
+                            <div class="qr-caption">Escanea para pagar</div>
+                        </div>
+                        @if($has_texto1 || $has_texto2)
+                            <div class="spacer">&nbsp;</div>
+                        @endif
+                    @endif
+                    @if($has_texto1)
+                        <div class="note-text">{!! $nota($texto_1) !!}</div>
+                    @endif
+                    @if($has_texto1 && $has_texto2)
+                        <div class="spacer-sm">&nbsp;</div>
+                    @endif
+                    @if($has_texto2)
+                        <div class="bank">{!! $nota($texto_2) !!}</div>
+                    @endif
+                </div>
+
+                {{-- ---- Estado de cuenta ---- --}}
+                @else
+                <div class="card" style="padding: 12px 8px;">
+                    <div class="h2" style="padding-left: 6px;">Estado de cuenta</div>
+                    <table class="acct">
+                        <tr class="{{ $zb() }}">
+                            <td>Saldo anterior</td>
+                            <td class="val">$ {{ $fmt($totales->saldo_anterior) }}</td>
                         </tr>
+                        <tr class="{{ $zb() }}">
+                            <td>Valor mensual</td>
+                            <td class="val">$ {{ $fmt($totales->total_facturas) }}</td>
+                        </tr>
+                        @if ((float) $totales->total_abono > 0)
+                        <tr class="{{ $zb() }}">
+                            <td>Anticipos / Pagos</td>
+                            <td class="val">- $ {{ $fmt($totales->total_abono) }}</td>
+                        </tr>
+                        @endif
+                        @if ((float) ($totales->total_anticipos ?? 0) > 0)
+                        <tr class="{{ $zb() }}">
+                            <td>Anticipos disponibles</td>
+                            <td class="val">$ {{ $fmt($totales->total_anticipos) }}</td>
+                        </tr>
+                        @endif
+
+                        @if ($has_descuentos)
+                            @foreach ($descuentos as $descuento)
+                                <tr class="{{ $zb() }}">
+                                    <td>Descuento pronto pago hasta el {{ $fecha($descuento['fecha_limite']) }}</td>
+                                    <td class="val">- $ {{ $fmt($totales->saldo_final - $descuento['descuento']) }}</td>
+                                </tr>
+                                <tr class="strong {{ $zb() }}">
+                                    <td>Total con descuento</td>
+                                    <td class="val">$ {{ $fmt($descuento['descuento']) }}</td>
+                                </tr>
+                            @endforeach
+                            <tr class="strong {{ $zb() }}">
+                                <td>Total sin descuento</td>
+                                <td class="val">$ {{ $fmt($totales->saldo_final) }}</td>
+                            </tr>
+                        @else
+                            <tr class="grand">
+                                <td>Total a pagar</td>
+                                <td class="val">$ {{ $fmt($totales->saldo_final) }}</td>
+                            </tr>
+                        @endif
                     </table>
                 </div>
-            </td>
-            @endif
+                @endif
 
-            @if($show_estado)
-            <td class="top" style="{{ $has_left ? 'width: 48%; padding-left: 7px;' : 'width: 100%;' }}">
-                <div class="acct">
-                    <table>
-                        <thead>
-                            <tr class="acct-head"><td colspan="2">Estado de cuenta</td></tr>
-                        </thead>
-                        <tbody>
-                            <tr class="row">
-                                <td>Saldo anterior</td>
-                                <td class="val">$ {{ $fmt($totales->saldo_anterior) }}</td>
-                            </tr>
-                            <tr class="row">
-                                <td>Valor mensual</td>
-                                <td class="val">$ {{ $fmt($totales->total_facturas) }}</td>
-                            </tr>
-                            @if ((float) $totales->total_abono > 0)
-                            <tr class="row">
-                                <td>Anticipos / Pagos</td>
-                                <td class="val">- $ {{ $fmt($totales->total_abono) }}</td>
-                            </tr>
-                            @endif
-                            @if ((float) ($totales->total_anticipos ?? 0) > 0)
-                            <tr class="row">
-                                <td>Anticipos disponibles</td>
-                                <td class="val">$ {{ $fmt($totales->total_anticipos) }}</td>
-                            </tr>
-                            @endif
-
-                            @if ($has_descuentos)
-                                @foreach ($descuentos as $descuento)
-                                    <tr class="row disc">
-                                        <td>Descuento pronto pago hasta el {{ $fecha($descuento['fecha_limite']) }}</td>
-                                        <td class="val">- $ {{ $fmt($totales->saldo_final - $descuento['descuento']) }}</td>
-                                    </tr>
-                                    <tr class="row disc-total">
-                                        <td>Total con descuento</td>
-                                        <td class="val">$ {{ $fmt($descuento['descuento']) }}</td>
-                                    </tr>
-                                @endforeach
-                                <tr class="row">
-                                    <td style="font-weight: bold;">Total sin descuento</td>
-                                    <td class="val">$ {{ $fmt($totales->saldo_final) }}</td>
-                                </tr>
-                            @else
-                                <tr class="grand">
-                                    <td>Total a pagar</td>
-                                    <td class="val">$ {{ $fmt($totales->saldo_final) }}</td>
-                                </tr>
-                            @endif
-                        </tbody>
-                    </table>
-                </div>
             </td>
-            @endif
+            @endforeach
         </tr>
     </table>
     @endif
