@@ -54,29 +54,41 @@
 
         $show_estado = true;
 
-        $has_qr     = !empty($qrFactura);
-        $has_texto1 = !empty($texto_1);
+        // ---------- Bloque 1: imagen (temporada / QR) + saludo ----------
+        // Usa $imagenTemporada si el controlador la envía; si no, usa $qrFactura (como hoy).
+        $imgTemporada = $imagenTemporada ?? ($qrFactura ?? null);
+        $has_season   = !empty($imgTemporada);
+
+        // Saludo bajo la imagen: usa $saludoTemporada o lo extrae de texto_1
+        // (la frase que contenga "desea / feliz / navidad / próspero...").
+        $saludo = trim((string) ($saludoTemporada ?? ''));
+        $t1     = trim((string) ($texto_1 ?? ''));
+        if ($saludo === '' && $t1 !== '') {
+            $resto = [];
+            foreach (preg_split('/(?<=[.!?])\s+/u', $t1) as $p) {
+                if ($saludo === '' && preg_match('/(desea|feliz|navidad|pr[oó]spero|a[ñn]o nuevo)/iu', $p)) {
+                    $saludo = trim($p);
+                } else {
+                    $resto[] = $p;
+                }
+            }
+            $t1 = trim(implode(' ', $resto));
+        }
+
+        // ---------- Bloque 2: Cómo pagar ----------
+        $has_texto1 = $t1 !== '';
         $has_texto2 = !empty($texto_2);
-        $has_left   = $has_qr || $has_texto1 || $has_texto2;
+        $has_left   = $has_texto1 || $has_texto2;
 
         $has_descuentos = !empty($pronto_pago) && !empty($descuentos) && count($descuentos) > 0;
 
         $logoLocal = public_path('img/logo_contabilidad.png');
 
-        // ---------- Imagen de temporada (OPCIONAL) ----------
-        // Pasa desde el controlador:
-        //   'imagenTemporada' => public_path('img/temporada/navidad.png')   (ruta local, URL o data:image/...)
-        //   'saludoTemporada' => 'Oasis de Alameda les desea una feliz Navidad y un próspero año.'
-        // Si no se envía, la columna simplemente no aparece y las otras se reparten el ancho.
-        $imgTemporada   = $imagenTemporada ?? null;
-        $saludoTemporada = $saludoTemporada ?? '';
-        $has_season     = !empty($imgTemporada);
-
         // ---------- Columnas de la fila inferior (ancho proporcional) ----------
         $cols = [];
-        if ($has_season) $cols[] = ['k' => 'season', 'w' => 24];
-        if ($has_left)   $cols[] = ['k' => 'pay',    'w' => 30];
-        if ($show_estado) $cols[] = ['k' => 'est',   'w' => 46];
+        if ($has_season)  $cols[] = ['k' => 'season', 'w' => 26];
+        if ($has_left)    $cols[] = ['k' => 'pay',    'w' => 30];
+        if ($show_estado) $cols[] = ['k' => 'est',    'w' => 44];
         $sumW = array_sum(array_column($cols, 'w')) ?: 1;
 
         // Zebra del estado de cuenta (filas impares con fondo suave)
@@ -104,7 +116,7 @@
         .t-center { text-align: center; }
         .t-right  { text-align: right; }
         .top      { vertical-align: top; }
-        .spacer    { height: 12px; font-size: 1px; line-height: 1px; }
+        .spacer    { height: 9px; font-size: 1px; line-height: 1px; }
         .spacer-sm { height: 6px;  font-size: 1px; line-height: 1px; }
 
         /* ---------- Barra superior (todas las páginas) ---------- */
@@ -112,7 +124,7 @@
             position: fixed;
             top: -26px;
             left: -24px;
-            width: 1000px;
+            width: 3000px;
             height: 8px;
             background-color: #143662;
         }
@@ -191,15 +203,10 @@
         .tabla-paginada { table-layout: fixed; }
 
         /* ---------- Fila inferior ---------- */
-        .season-img { width: 135px; }
-        .season-caption { font-size: 10.5px; font-weight: bold; line-height: 14px; color: #182f49; padding-top: 6px; }
+        .season-img { width: 80px; }
+        .season-caption { font-size: 10px; font-weight: bold; line-height: 13px; color: #143662; padding-top: 6px; }
 
-        .qr-img { width: 92px; height: 92px; }
-        .qr-caption {
-            font-size: 9px; color: #20558d; text-transform: uppercase;
-            font-weight: bold; padding-top: 3px;
-        }
-        .note-text { font-size: 11px; line-height: 15px; color: #182f49; word-wrap: break-word; }
+        .note-text { font-size: 10.5px; line-height: 14px; color: #182f49; word-wrap: break-word; }
         .note-text .hl, .bank .hl { color: #143662; font-size: 11.5px; }
         .bank {
             background-color: #edf4fc; border-radius: 6px;
@@ -209,7 +216,7 @@
 
         /* ---------- Estado de cuenta ---------- */
         .acct { width: 100%; }
-        .acct td { padding: 6px 8px; font-size: 11px; color: #182f49; }
+        .acct td { padding: 5px 8px; font-size: 11px; color: #182f49; }
         .acct td.val { text-align: right; font-weight: bold; white-space: nowrap; }
         .acct tr.odd td { background-color: #edf4fc; }
         .acct tr.strong td { font-weight: bold; color: #143662; }
@@ -398,8 +405,8 @@
                 @if($c['k'] === 'season')
                 <div class="card t-center">
                     <img src="{{ $imgTemporada }}" class="season-img" alt="">
-                    @if(!empty($saludoTemporada))
-                        <div class="season-caption">{{ $saludoTemporada }}</div>
+                    @if($saludo !== '')
+                        <div class="season-caption">{{ $saludo }}</div>
                     @endif
                 </div>
 
@@ -407,17 +414,8 @@
                 @elseif($c['k'] === 'pay')
                 <div class="card">
                     <div class="h2">Cómo pagar</div>
-                    @if($has_qr)
-                        <div class="t-center">
-                            <img src="{{ $qrFactura }}" class="qr-img" alt="QR">
-                            <div class="qr-caption">Escanea para pagar</div>
-                        </div>
-                        @if($has_texto1 || $has_texto2)
-                            <div class="spacer">&nbsp;</div>
-                        @endif
-                    @endif
                     @if($has_texto1)
-                        <div class="note-text">{!! $nota($texto_1) !!}</div>
+                        <div class="note-text">{!! $nota($t1) !!}</div>
                     @endif
                     @if($has_texto1 && $has_texto2)
                         <div class="spacer-sm">&nbsp;</div>
