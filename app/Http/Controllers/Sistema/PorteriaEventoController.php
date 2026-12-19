@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sistema;
 
 use DB;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use Illuminate\Support\Carbon;
 use App\Events\PrivateMessageEvent;
 use App\Http\Controllers\Controller;
@@ -23,6 +24,8 @@ use App\Models\Sistema\ArchivosGenerales;
 
 class PorteriaEventoController extends Controller
 {
+    use SoloLoPropio;
+
     protected $messages = null;
 
     public function __construct()
@@ -58,6 +61,10 @@ class PorteriaEventoController extends Controller
                     'updated_by'
                 );
 
+            if (!$request->user()->can('porteria eventos')) {
+                $porteriaEvento->whereHas('persona', fn ($query) => $this->soloMias($query));
+            }
+
             // Filtro por inmueble (ahora a través de la relación persona.inmueble)
             if ($request->get("id_inmueble")) {
                 $porteriaEvento->whereHas('persona.inmueble', function($query) use ($request) {
@@ -83,7 +90,7 @@ class PorteriaEventoController extends Controller
             }
 
             if ($request->get("search")) {
-                $porteriaEvento->where('observacion', 'like', '%' .$request->get("search"). '%')
+                $porteriaEvento->where(fn ($busqueda) => $busqueda->where('observacion', 'like', '%' .$request->get("search"). '%')
                     ->orWhereHas('persona', function ($query) use ($request) {
                         $query->where('nombre', 'like', '%' .$request->get("search"). '%')
                             ->orWhere('placa', 'like', '%' .$request->get("search"). '%')
@@ -92,7 +99,7 @@ class PorteriaEventoController extends Controller
                     ->orWhereHas('persona.inmueble', function ($query) use ($request) {
                         $query->where('nombre', 'like', '%' .$request->get("search"). '%')
                             ->orWhere('observacion', 'like', '%' .$request->get("search"). '%');
-                    });
+                    }));
             }
             
             $porteriaEventoTotals = $porteriaEvento->get();
@@ -229,7 +236,7 @@ class PorteriaEventoController extends Controller
             if ($itemPorteria->tipo_porteria == 5) $tipoPorteria = 'Paquete';
             if ($itemPorteria->tipo_porteria == 6) $tipoPorteria = 'Domicilio';
 
-            $nombrePorteria = $itemPorteria->nombre ? $itemPorteria->nombre : $itemPorteria->placa;
+            $nombrePorteria = e($itemPorteria->nombre ? $itemPorteria->nombre : $itemPorteria->placa); // el chat lo muestra como HTML
 
             $fechaIngreso = $evento->fecha_ingreso ? Carbon::parse($evento->fecha_ingreso)->format('Y-m-d H:m') : 'Sin registrar';
             $fechaSalida = $evento->fecha_salida ? Carbon::parse($evento->fecha_salida)->format('Y-m-d H:m') : 'Sin registrar';
@@ -239,7 +246,7 @@ class PorteriaEventoController extends Controller
                 <b style='color: aqua;'>Nombre: </b>{$nombrePorteria}<br/>
                 <b style='color: aqua;'>Fecha ingreso: </b>{$fechaIngreso}<br/>
                 <b style='color: aqua;'>Fecha salida: </b>{$fechaSalida}<br/>
-                <b style='color: aqua;'>Observación: </b>{$evento->observacion}<br/>
+                <b style='color: aqua;'>Observación: </b>".e($evento->observacion)."<br/>
             ";
 
             $mensaje = Message::create([
@@ -345,8 +352,20 @@ class PorteriaEventoController extends Controller
         }
     }
 
+    private function soloMias ($query)
+    {
+        $idNit = $this->nitPropio(request()->user())?->id;
+
+        return $query->where(fn ($q) => $q->where('id_usuario', request()->user()->id)
+            ->when($idNit, fn ($q) => $q->orWhere('id_nit', $idNit)));
+    }
+
     public function find (Request $request)
     {
+        if (!$request->user()->can('porteria eventos') && !$this->esPropio(Porteria::find(PorteriaEvento::where('id', $request->get('id'))->value('id_porteria')))) {
+            return $this->sinAcceso();
+        }
+
         try {
             $eventoPorteria = PorteriaEvento::with('archivos', 'inmueble.zona', 'persona.archivos')
                 ->where('id', $request->get('id'))

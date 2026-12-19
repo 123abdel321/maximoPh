@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use App\Jobs\ProcessProvisionedDatabase;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Helpers\PortafolioERP\InstaladorEmpresa;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use App\Http\Controllers\Traits\BegReCaptchaValidateTrait AS validateReCaptcha;
@@ -61,7 +62,7 @@ class ApiController extends Controller
             $user = User::where('email', $request->email)->first();
 
             $token = $user->createToken("api_token")->plainTextToken;
-            $user->remember_token = $token;
+            $user->remember_token = null; // ahí quedaba el token a la vista
             $user->save();
 
             return response()->json([
@@ -325,14 +326,15 @@ class ApiController extends Controller
             $limit_general = $limit_general->addHours(1);
             $usuario->limit_general = $limit_general;
             $usuario->save();
+            RateLimiter::clear('codigo:'.$usuario->id);
 
             $nombreUsuario = $usuario->firstname;
             $nombreUsuario.= $usuario->lastname ? ' '.$usuario->lastname : '';
 
             $envioEmail = EnvioEmail::create([
                 'id_empresa' => $usuario->id_empresa,
-                'id_nit' => $nit->id_nit,
-                'email' => $email,
+                'id_nit' => null,
+                'email' => $usuario->email,
                 'contexto' => 'emails.recover',
                 'status' => 'en_cola'
             ]);
@@ -364,6 +366,27 @@ class ApiController extends Controller
         }
     }
 
+    /** El código que llegó al correo. Tras 5 fallos deja de servir hasta pedir otro o esperar una hora. */
+    private function codigoCorrecto(User $usuario, $codigo, bool $revisarVencimiento = false): bool
+    {
+        $intentos = 'codigo:'.$usuario->id;
+
+        if (RateLimiter::tooManyAttempts($intentos, 5)) {
+            return false;
+        }
+
+        $correcto = is_scalar($codigo)
+            && $usuario->code_general
+            && hash_equals((string) $usuario->code_general, strtoupper(trim((string) $codigo)))
+            && (!$revisarVencimiento || (new Carbon($usuario->limit_general))->gte(Carbon::now()));
+
+        if (!$correcto) {
+            RateLimiter::hit($intentos, 3600);
+        }
+
+        return $correcto;
+    }
+
     public function confirmPass(Request $request)
     {
         $rules = [
@@ -385,17 +408,21 @@ class ApiController extends Controller
 
         try {
 
-            $user = User::where('id', $request->get('id_usuario'))
-                ->where('code_general', $request->get('codigo'))
-                ->first();
+            $user = User::find($request->get('id_usuario'));
 
-            if ($user) {
-                $user->update([
-                    'email_verified_at' => Carbon::now(),
-                    'password' => $request->get('password'),
-                    'code_general' => ''
-                ]);
+            if (!$this->codigoCorrecto($user, $request->get('codigo'))) {
+                return response()->json([
+                    "success"=>false,
+                    'data' => '',
+                    "message"=>'El código no es válido!'
+                ], 422);
             }
+
+            $user->update([
+                'email_verified_at' => Carbon::now(),
+                'password' => $request->get('password'),
+                'code_general' => ''
+            ]);
             
             return response()->json([
                 'success'=>	true,
@@ -451,10 +478,7 @@ class ApiController extends Controller
                 ], 422);
             }
 
-            $start = new Carbon($usuario->limit_general);
-            $end = Carbon::now();
-
-            if ($start->gte($end) && $usuario->code_general == $request->get('code_general')) {
+            if ($this->codigoCorrecto($usuario, $request->get('code_general'), true)) {
                 return response()->json([
                     "success"=>true,
                     'data' => [],
@@ -479,6 +503,7 @@ class ApiController extends Controller
     {
         $rules = [
             'email' => 'required|email',
+            'code_general' => 'required',
             'new_password' => 'required'
         ];
 
@@ -513,12 +538,10 @@ class ApiController extends Controller
                 ], 422);
             }
 
-            $start = new Carbon($usuario->limit_general);
-            $end = Carbon::now();
-            
-            if ($start->gte($end)) {
+            if ($this->codigoCorrecto($usuario, $request->get('code_general'), true)) {
                 $usuario->update([
-                    'password' => $request->get('new_password')
+                    'password' => $request->get('new_password'),
+                    'code_general' => ''
                 ]);
 
                 return response()->json([
@@ -531,7 +554,7 @@ class ApiController extends Controller
             return response()->json([
                 "success"=>false,
                 'data' => '',
-                "message"=>'Error el código de seguridad ah caducado!'
+                "message"=>'El código de seguridad no es válido o ya venció!'
             ], 422);
 
         } catch (Exception $e) {
@@ -601,7 +624,7 @@ class ApiController extends Controller
 
     public function getUsuario (Request $request)
     {
-        $usuario = User::where('id', $request->get('id'))->first();
+        $usuario = User::select('id', 'username', 'email')->where('id', $request->get('id'))->first();
 
         return response()->json([
             "success"=>true,
@@ -614,7 +637,7 @@ class ApiController extends Controller
 		$charactersLength = strlen($characters);
 		$randomString = '';
 		for ($i = 0; $i < $length; $i++) {
-			$randomString .= $characters[rand(0, $charactersLength - 1)];
+			$randomString .= $characters[random_int(0, $charactersLength - 1)];
 		}
 		return $randomString;
 	}

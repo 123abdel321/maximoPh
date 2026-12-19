@@ -5,6 +5,7 @@ namespace App\Livewire;
 use DB;
 use Carbon\Carbon;
 use Livewire\Component;
+use Livewire\Attributes\Locked;
 use App\Events\PrivateMessageEvent;
 // MODELS
 use App\Models\Sistema\Chat;
@@ -21,11 +22,16 @@ class ChatGeneral extends Component
     public $count = 1;
     public $chats = [];
     public $mensajes = false;
+    // Locked: el navegador no las puede cambiar
+    #[Locked]
     public $token_db = null;
+    #[Locked]
     public $usuario_id = null;
+    #[Locked]
     public $canalesAdmin = [];
     public $textoEscrito = null;
     public $pantallaSize = false;
+    #[Locked]
     public $mensajeActivoId = null;
     public $textoBuscarChat = '';
     public $numeroNotificaciones = 0;
@@ -192,7 +198,7 @@ class ChatGeneral extends Component
                 break;
         }
 
-        return $idUsuario ? DB::connection('clientes')->table('users')->where('id', $idUsuario)->first() : null;
+        return $idUsuario ? DB::connection('clientes')->table('users')->select('id', 'firstname', 'lastname')->where('id', $idUsuario)->first() : null;
     }
 
     private function formatCreatedAt($createdAt)
@@ -229,12 +235,33 @@ class ChatGeneral extends Component
         }
     }
 
+    /** Los chats donde está, los de sus canales y los del módulo que atiende. */
+    private function puedeVer($chat): bool
+    {
+        if (!$chat) return false;
+        if (in_array($chat->relation_type, $this->canalesAdmin)) return true;
+
+        $atienden = [
+            10 => ['porteria eventos'],
+            12 => ['pqrsf responder'],
+            14 => ['turnos create', 'turnos responder'],
+            16 => ['novedades read'],
+        ];
+        if (auth()->user()->canAny($atienden[$chat->relation_type] ?? [])) return true;
+
+        return DB::connection('max')->table('chat_users')
+            ->where('chat_id', $chat->id)
+            ->where('user_id', $this->usuario_id)
+            ->exists();
+    }
+
     public function cargarMensajes($chatId = null, $observador = true)
     {
         $this->initializeDatabaseConnection();
 
         $chat = DB::connection('max')->table('chats')->where('id', $chatId)->first();
-        $this->mensajeActivoId = $chatId;
+        if (!$this->puedeVer($chat)) $chat = null;
+        $this->mensajeActivoId = $chat ? $chatId : null;
 
         if ($chat) {
             $this->mensajes = (object)[
@@ -355,6 +382,13 @@ class ChatGeneral extends Component
     {
         if (!$this->textoEscrito) return;
 
+        $this->guardarMensaje(e($this->textoEscrito)); // el chat lo muestra como HTML
+    }
+
+    private function guardarMensaje($contenido)
+    {
+        if (!$this->mensajeActivoId) return;
+
         $this->initializeDatabaseConnection();
 
         DB::connection('max')->beginTransaction();
@@ -363,7 +397,7 @@ class ChatGeneral extends Component
             $mensaje = Message::create([
                 'chat_id' => $this->mensajeActivoId,
                 'user_id' => $this->usuario_id,
-                'content' => $this->textoEscrito,
+                'content' => $contenido,
                 'status' => 1
             ]);
 
@@ -397,6 +431,9 @@ class ChatGeneral extends Component
             ->where('id', $chatId)
             ->first();
 
+        if (!$this->puedeVer($chat)) return;
+        $this->mensajeActivoId = $chatId;
+
         $mensajeText = '';
 
         $nombreEstado = '<b class="pqrsf-chat-mensaje-activo">Activo</b>';
@@ -417,8 +454,7 @@ class ChatGeneral extends Component
             $mensajeText = 'Se ha cambiado el estado del turno a ' . $nombreEstado;
         }
 
-        $this->textoEscrito = $mensajeText;
-        $this->enviarMensaje();
+        if ($mensajeText) $this->guardarMensaje($mensajeText);
     }
 
     public function filtroChats()

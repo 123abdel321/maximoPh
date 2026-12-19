@@ -866,6 +866,7 @@
                 method: 'POST',
                 data: {
                     "email": $('#email_login').val(),
+                    "code_general": $('#code_login').val(),
                     "new_password": $('#new_password_login').val()
                 },
                 dataType: 'json',

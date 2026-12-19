@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use App\Helpers\Extracto;
 use App\Helpers\Documento;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use App\Jobs\ProcessValidarPago;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
@@ -30,6 +31,8 @@ use App\Models\Empresa\UsuarioEmpresa;
 
 class EstadoCuentaController extends Controller
 {
+    use SoloLoPropio;
+
 
     public $messages;
     public $redondeoProntoPago;
@@ -476,6 +479,10 @@ class EstadoCuentaController extends Controller
 
     public function pasarela(Request $request)
     {
+        if (!$request->user()->can('pagotransferencia read') && $request->get('id_nit') != $this->nitPropio($request->user())?->id) {
+            return $this->sinAcceso();
+        }
+
         $comprobanteRecibo = Comprobantes::where('id', $request->get('id_comprobante'))->first();
         $this->fechaManual = request()->user()->can('recibo fecha') ? $request->get('fecha_pago', null) : Carbon::now();
         if(!$comprobanteRecibo) {

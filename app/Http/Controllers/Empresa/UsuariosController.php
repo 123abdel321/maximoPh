@@ -747,15 +747,19 @@ class UsuariosController extends Controller
 
         $user = DB::connection('clientes')->table('usuario_empresas AS UE')
             ->select(
-                '*',
+                'U.id',
+                'U.firstname',
+                'U.lastname',
                 DB::raw("CONCAT_WS(' ', U.firstname, U.lastname) AS text")
             )
-            ->leftJoin('users AS U', 'UE.id_usuario', 'U.id')
+            ->join('users AS U', 'UE.id_usuario', 'U.id')
             ->where('UE.id_empresa', $request->user()['id_empresa']);
 
         if ($request->get("search")) {
-            $user->where('U.firstname', 'LIKE', $request->get("search") . '%')
-                ->orWhere('U.lastname', 'LIKE', $request->get("search") . '%');
+            $user->where(function ($query) use ($request) {
+                $query->where('U.firstname', 'LIKE', $request->get("search") . '%')
+                    ->orWhere('U.lastname', 'LIKE', $request->get("search") . '%');
+            });
         }
 
         return $user->paginate($totalRows);

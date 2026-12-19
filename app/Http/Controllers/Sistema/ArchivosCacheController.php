@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Sistema;
 use DB;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
@@ -17,6 +18,8 @@ use App\Models\Sistema\ArchivosGenerales;
 
 class ArchivosCacheController extends Controller
 {
+    use SoloLoPropio;
+
 
     public function store(Request $request)
     {
@@ -113,6 +116,7 @@ class ArchivosCacheController extends Controller
 
             $idItem = null;
             $file = ArchivosCache::where('url_archivo', $content)
+                ->where('created_by', $request->user()->id)
                 ->first();
                 
             if ($file) {
@@ -141,6 +145,11 @@ class ArchivosCacheController extends Controller
             $file = ArchivosGenerales::where('relation_type', $request->get('relationType'))
                 ->where('id', $request->get('id'))
                 ->first();
+
+            $personal = ['novedades update', 'pqrsf responder', 'porteria eventos', 'porteria update', 'turnos create', 'turnos update', 'notificaciones read'];
+            if ($file && $file->created_by != $request->user()->id && !$request->user()->canAny($personal)) {
+                return $this->sinAcceso();
+            }
                 
             if ($file) {
                 $urlDelete = $file->url_archivo;

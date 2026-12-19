@@ -6,6 +6,7 @@ use DB;
 use Carbon\Carbon;
 use App\Mail\GeneralEmail;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use App\Events\PrivateMessageEvent;
 use App\Helpers\NotificacionGeneral;
 use App\Http\Controllers\Controller;
@@ -30,6 +31,8 @@ use App\Models\Sistema\ArchivosGenerales;
 
 class PqrsfController extends Controller
 {
+    use SoloLoPropio;
+
     protected $messages = null;
 
     public function __construct()
@@ -114,6 +117,10 @@ class PqrsfController extends Controller
 
     public function find (Request $request)
     {
+        if (!$request->user()->can('pqrsf responder') && !$this->esPropio(Pqrsf::find($request->get('id')))) {
+            return $this->sinAcceso();
+        }
+
         try {
             $pqrsf = Pqrsf::with('usuario', 'creador', 'nit', 'archivos', 'tiempos', 'mensajes.archivos')
                 ->where('id', $request->get('id'))
@@ -223,7 +230,7 @@ class PqrsfController extends Controller
             $mensaje = Message::create([
                 'chat_id' => $chat->id,
                 'user_id' => request()->user()->id,
-                'content' => $request->get("mensaje_pqrsf"),
+                'content' => e($request->get("mensaje_pqrsf")), // el chat lo muestra como HTML
                 'status' => 1
             ]);
 
@@ -281,6 +288,10 @@ class PqrsfController extends Controller
 
     public function createMensaje (Request $request, string $id)
     {
+        if (!$request->user()->can('pqrsf responder') && !$this->esPropio(Pqrsf::find($id))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'mensaje_pqrsf_nuevo' => 'required',
         ];
@@ -415,6 +426,10 @@ class PqrsfController extends Controller
 
     public function updateEstado (Request $request)
     {
+        if (!$request->user()->can('pqrsf responder') && !$this->esPropio(Pqrsf::find($request->get('id')))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'id' => 'required|exists:max.pqrsf,id',
             'estado' => 'required',
@@ -556,6 +571,10 @@ class PqrsfController extends Controller
 
     public function tiempo (Request $request)
     {
+        if (!$request->user()->can('pqrsf responder') && !$this->esPropio(Pqrsf::find($request->get('id')))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'id' => 'nullable|exists:max.pqrsf,id',
         ];

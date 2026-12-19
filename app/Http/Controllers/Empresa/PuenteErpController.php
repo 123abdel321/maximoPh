@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\Empresa;
 
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 use App\Http\Controllers\Controller;
 //MODELS
 use App\Models\User;
-use App\Models\Portafolio\Nits;
 use App\Models\Empresa\Empresa;
-use App\Models\Empresa\UsuarioEmpresa;
 use App\Models\Portafolio\ConRecibos;
 
 /**
@@ -19,6 +18,8 @@ use App\Models\Portafolio\ConRecibos;
  */
 class PuenteErpController extends Controller
 {
+    use SoloLoPropio;
+
     private const URL = 'https://app.portafolioerp.com/api/';
 
     /** Para buscar terceros: todas las pantallas del personal que tienen ese buscador. */
@@ -167,17 +168,6 @@ class PuenteErpController extends Controller
             'id_cuenta_ingreso' => $request->input('id_cuenta_ingreso'),
             'id_forma_pago_comprobante' => $request->input('id_forma_pago_comprobante'),
         ];
-    }
-
-    /** El mismo tercero que muestra su estado de cuenta. */
-    private function nitPropio(User $usuario): ?Nits
-    {
-        $idNit = UsuarioEmpresa::where('id_empresa', $usuario->id_empresa)
-            ->where('id_usuario', $usuario->id)
-            ->value('id_nit');
-
-        return ($idNit ? Nits::find($idNit) : null)
-            ?? ($usuario->email ? Nits::where('email', $usuario->email)->first() : null);
     }
 
     private function error(string $mensaje, int $estado)

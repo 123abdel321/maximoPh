@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sistema;
 
 use DB;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use Illuminate\Support\Carbon;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Validator;
@@ -13,6 +14,8 @@ use App\Models\Empresa\UsuarioEmpresa;
 
 class NotificacionesController extends Controller
 {
+    use SoloLoPropio;
+
     protected $messages = null;
 
     public function __construct()
@@ -81,8 +84,19 @@ class NotificacionesController extends Controller
         }
     }
 
+    /** La suya; quien atiende PQRSF o turnos ve también las que aún no son de nadie. */
+    private function puedeVer (Request $request): bool
+    {
+        return $request->user()->canAny(['pqrsf responder', 'turnos responder'])
+            || Notificaciones::where('id', $request->get('id'))->where('id_usuario', $request->user()->id)->exists();
+    }
+
     public function update (Request $request)
     {
+        if (!$this->puedeVer($request)) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'id' => 'required|exists:max.notificaciones,id',
             'estado' => 'required',
@@ -180,6 +194,10 @@ class NotificacionesController extends Controller
 
     public function find (Request $request)
     {
+        if (!$this->puedeVer($request)) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'id' => 'required|exists:max.notificaciones,id',
         ];

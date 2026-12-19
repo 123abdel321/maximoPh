@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sistema;
 
 use DB;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use Illuminate\Support\Carbon;
 use App\Http\Controllers\Controller;
 use App\Models\Empresa\UsuarioEmpresa;
@@ -19,6 +20,8 @@ use App\Models\Sistema\ArchivosGenerales;
 
 class PorteriaController extends Controller
 {
+    use SoloLoPropio;
+
     protected $messages = null;
 
     public function __construct()
@@ -182,6 +185,10 @@ class PorteriaController extends Controller
 
     public function find (Request $request)
     {
+        if (!$request->user()->canAny(['porteria eventos', 'novedades read']) && !$this->esPropio(Porteria::find($request->get('id')))) {
+            return $this->sinAcceso();
+        }
+
         try {
             $porteria = Porteria::with('archivos', 'propietario')
                 ->where('id', $request->get('id'))
@@ -217,6 +224,10 @@ class PorteriaController extends Controller
 
     public function create (Request $request)
     {
+        if (!$request->user()->can('porteria eventos')) {
+            $this->descartar($request, ['id_nit_porteria', 'id_inmueble_porteria']);
+        }
+
         $rules = [
             'tipo_porteria_create' => 'nullable',
             'tipo_vehiculo_porteria' => 'nullable',
@@ -326,6 +337,10 @@ class PorteriaController extends Controller
 
     public function update (Request $request)
     {
+        if (!$request->user()->can('porteria eventos') && !$this->esPropio(Porteria::find($request->get('id_porteria_up')))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'tipo_porteria_create' => 'nullable',
             'tipo_vehiculo_porteria' => 'nullable',
@@ -436,6 +451,10 @@ class PorteriaController extends Controller
 
     public function delete (Request $request)
     {
+        if (!$request->user()->can('porteria eventos') && !$this->esPropio(Porteria::find($request->get('id')))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'id' => 'required|exists:max.porterias,id',
         ];

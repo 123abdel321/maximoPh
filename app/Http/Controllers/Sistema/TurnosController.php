@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Sistema;
 
 use DB;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use Illuminate\Support\Carbon;
 use App\Events\PrivateMessageEvent;
 use App\Helpers\NotificacionGeneral;
@@ -25,6 +26,8 @@ use App\Models\Sistema\ArchivosGenerales;
 
 class TurnosController extends Controller
 {
+    use SoloLoPropio;
+
     protected $messages = null;
 
     public function __construct()
@@ -494,6 +497,10 @@ class TurnosController extends Controller
 
     public function find (Request $request)
     {
+        if (!$request->user()->canAny(['turnos create', 'turnos responder']) && !$this->esPropio(Turno::find($request->get('id')))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'id' => 'required|exists:max.turnos,id'
         ];
@@ -537,6 +544,10 @@ class TurnosController extends Controller
 
     public function updateEstado (Request $request)
     {
+        if (!$request->user()->canAny(['turnos create', 'turnos responder']) && !$this->esPropio(Turno::find($request->get('id')))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'id' => 'required|exists:max.turnos,id',
             'estado' => 'required',
@@ -656,6 +667,10 @@ class TurnosController extends Controller
 
     public function createMensaje (Request $request, string $id)
     {
+        if (!$request->user()->canAny(['turnos create', 'turnos responder']) && !$this->esPropio(Turno::find($id))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'mensaje_turnos_nuevo' => 'required',
         ];
@@ -779,6 +794,10 @@ class TurnosController extends Controller
 
     public function createEvento (Request $request)
     {
+        if (!$request->user()->canAny(['turnos create', 'turnos responder']) && !$this->esPropio(Turno::find($request->get('id_turno_evento')))) {
+            return $this->sinAcceso();
+        }
+
         $rules = [
             'id_turno_evento' => 'required|exists:max.turnos,id',
             'mensaje_turno_evento' => 'nullable',

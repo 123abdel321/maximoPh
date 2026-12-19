@@ -49,7 +49,7 @@ class LimpiarContrasenas extends Command
     /** Deja la zona horaria o el correo del intento; cualquier otra cosa en esa columna era una contraseña. */
     private function limpiar(string $valor): ?string
     {
-        if ($valor === '' || isset($this->zonas[$valor]) || preg_match('/^email: \S*$/', $valor)) {
+        if ($valor === '' || isset($this->zonas[$valor]) || (str_starts_with($valor, 'email: ') && !str_contains($valor, ' - pass: '))) {
             return $valor;
         }
         if (preg_match('/^(email: .*?) - pass: /s', $valor, $partes)) {

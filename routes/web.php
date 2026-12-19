@@ -82,23 +82,6 @@ Route::get('/politica-privacidad', function (Request $request) {
 	return view('politica-privacidad');
 });
 
-Route::get('/phpinfo_acartaca', function (Request $request) {
-
-	$contentSid = "HX5f1e359d73b28281e05c4a796cda7c17"; // Reemplaza con el Content SID de tu plantilla
-	$to = "573145876923";
-	$parameters = [
-		"1" => "Abdel Cartagena",
-		"2" => "CACIQUE NIQUIA MANZANA 2",
-		"3" => "FAC 2025-01",
-		"4" => "maximo/empresas/25/pdf/factura_677d9bccb8b52.pdf"
-	];
-
-	$whatsapp = new SendTwilioWhatsApp($contentSid, $to, $parameters);
-	$result = $whatsapp->send();
-
-	dd($result);
-});
-
 Auth::routes();
 
 Route::get('/login', [LoginController::class, 'show'])->name('login')->middleware('guest');
@@ -133,29 +116,29 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 				}
 			}
 			return 'actualizado con exito!';
-		});
+		})->middleware('permission:inmueble update');
 		//PAZ Y SALVO
 		Route::get('/paz-y-salvo', [PazSalvoController::class, 'showPdfPersonal']);
-		Route::get('/paz-y-salvo-nit', [PazSalvoController::class, 'showPdfNit']);
+		Route::get('/paz-y-salvo-nit', [PazSalvoController::class, 'showPdfNit'])->middleware('permission:facturaciones read');
 		//INICIO
 		Route::get('/home', [HomeController::class, 'index'])->name('home');
 		Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('dashboard');
 		//TABLAS
-		Route::get('/nit', [NitController::class, 'index']);
-		Route::get('/zona', [ZonasController::class, 'index']);
-		Route::get('/inmueble', [InmuebleController::class, 'index']);
-		Route::get('/conceptofacturacion', [ConceptoFacturacionController::class, 'index']);
+		Route::get('/nit', [NitController::class, 'index'])->middleware('permission:cedulas_nits read');
+		Route::get('/zona', [ZonasController::class, 'index'])->middleware('permission:zona read');
+		Route::get('/inmueble', [InmuebleController::class, 'index'])->middleware('permission:inmueble read');
+		Route::get('/conceptofacturacion', [ConceptoFacturacionController::class, 'index'])->middleware('permission:concepto_facturacion read');
 		//OPERACIONES
-		Route::get('/recibo', [ReciboController::class, 'index']);
-		Route::get('/pagotransferencia', [ReciboController::class, 'indexPagos']);
-		Route::get('/facturacion', [FacturacionController::class, 'index']);
-		Route::get('/facturacion-pdf', [FacturacionController::class, 'index']);
+		Route::get('/recibo', [ReciboController::class, 'index'])->middleware('permission:recibo read');
+		Route::get('/pagotransferencia', [ReciboController::class, 'indexPagos'])->middleware('permission:pagotransferencia read');
+		Route::get('/facturacion', [FacturacionController::class, 'index'])->middleware('permission:facturacion read');
+		Route::get('/facturacion-pdf', [FacturacionController::class, 'index'])->middleware('permission:facturacion read');
 		Route::get('/facturacion-show-pdf', [FacturacionController::class, 'showPdf']);
-		Route::get('/facturacion-multiple', [FacturacionController::class, 'showMultiplePdf']);
-		Route::get('/cuotasmultas', [CuotasMultasController::class, 'index']);
+		Route::get('/facturacion-multiple', [FacturacionController::class, 'showMultiplePdf'])->middleware('permission:facturaciones read');
+		Route::get('/cuotasmultas', [CuotasMultasController::class, 'index'])->middleware('permission:cuotas_multas read');
 		//ADMINISTRATIVO
-		Route::post('/loadrut', [InstaladorController::class, 'rut']);
-		Route::get('/instalacionempresa', [InstaladorController::class, 'index']);
+		Route::post('/loadrut', [InstaladorController::class, 'rut'])->middleware('permission:instalacion_empresa read');
+		Route::get('/instalacionempresa', [InstaladorController::class, 'index'])->middleware('permission:instalacion_empresa read');
 		Route::post('/instalacionempresa', [InstaladorController::class, 'instalacionEmpresa'])->middleware('can:instalacion_empresa create');
 		Route::post('/actualizarempresa', [InstaladorController::class, 'actualizarDatos'])->middleware('can:instalacion_empresa read');
 		Route::get('/estadocuenta', [EstadoCuentaController::class, 'index']);
@@ -165,45 +148,45 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		Route::post('/perfil-avatar', [PerfilController::class, 'avatar']);
 		//PORTERIA
 		Route::get('/porteria', [PorteriaController::class, 'index']);
-		Route::post('/porteria', [PorteriaController::class, 'create']);
-		Route::post('/porteriaevento', [PorteriaEventoController::class, 'create']);
+		Route::post('/porteria', [PorteriaController::class, 'create'])->middleware('permission:porteria create|porteria eventos');
+		Route::post('/porteriaevento', [PorteriaEventoController::class, 'create'])->middleware('permission:porteria eventos');
 		//FAMILIA
 		Route::get('/familia', [FamiliaController::class, 'index']);
-		Route::post('/familia', [FamiliaController::class, 'create']);
+		Route::post('/familia', [FamiliaController::class, 'create'])->middleware('permission:familia create|familia update|familia terceros');
 		//NOVEDADES
-		Route::get('/novedades', [NovedadesController::class, 'index']);
+		Route::get('/novedades', [NovedadesController::class, 'index'])->middleware('permission:novedades read');
 		//PQRSF
 		Route::get('/pqrsf', [PqrsfController::class, 'index']);
 		Route::post('/pqrsf', [PqrsfController::class, 'create']);
 		Route::post('/pqrsf-mensaje/{id}', [PqrsfController::class, 'createMensaje']);
 		//IMPORTADOR PAGOS
 		Route::controller(ImportadorRecibosController::class)->group(function () {
-            Route::get('/importrecibos', 'index');
-            Route::get('/importrecibos-exportar', 'exportar');
-            Route::post('/importrecibos-importar', 'importar');
+            Route::get('/importrecibos', 'index')->middleware('permission:import_recibos read');
+            Route::get('/importrecibos-exportar', 'exportar')->middleware('permission:import_recibos read');
+            Route::post('/importrecibos-importar', 'importar')->middleware('permission:import_recibos read');
         });
 		//IMPORTADOR CUOTAS EXTRAS
-		Route::get('/importcuotas', [ImportadorCuotasMultas::class, 'index']);
-		Route::get('/importcuotas-exportar', [ImportadorCuotasMultas::class, 'exportar']);
-		Route::post('/importcuotas-importar', [ImportadorCuotasMultas::class, 'importar']);
+		Route::get('/importcuotas', [ImportadorCuotasMultas::class, 'index'])->middleware('permission:import_cuotas read');
+		Route::get('/importcuotas-exportar', [ImportadorCuotasMultas::class, 'exportar'])->middleware('permission:import_cuotas read');
+		Route::post('/importcuotas-importar', [ImportadorCuotasMultas::class, 'importar'])->middleware('permission:import_cuotas read');
 		//IMPORTAR INMUEBLES
-		Route::get('/importinmuebles', [ImportadorInmuebles::class, 'index']);
-		Route::get('/importinmuebles-exportar', [ImportadorInmuebles::class, 'exportar']);
-		Route::post('/importinmuebles-importar', [ImportadorInmuebles::class, 'importar']);
+		Route::get('/importinmuebles', [ImportadorInmuebles::class, 'index'])->middleware('permission:import_inmuebles read');
+		Route::get('/importinmuebles-exportar', [ImportadorInmuebles::class, 'exportar'])->middleware('permission:import_inmuebles read');
+		Route::post('/importinmuebles-importar', [ImportadorInmuebles::class, 'importar'])->middleware('permission:import_inmuebles read');
 		//CONFIGURACION
-		Route::get('/entorno', [EntornoController::class, 'index']);
-		Route::get('/usuarios', [UsuariosController::class, 'index']);
-		Route::get('/roles', [RolesController::class, 'index']);
+		Route::get('/entorno', [EntornoController::class, 'index'])->middleware('permission:entorno read');
+		Route::get('/usuarios', [UsuariosController::class, 'index'])->middleware('permission:usuarios read');
+		Route::get('/roles', [RolesController::class, 'index'])->middleware('permission:roles read');
 		//INFORMES
-		Route::get('/cartera', [CarteraController::class, 'index']);
-		Route::get('/facturaciones', [FacturacionController::class, 'indexPdf']);
-		Route::get('/impuestosiva', [ImpuestosIvaController::class, 'index']);
-		Route::get('/estadisticas', [EstadisticasController::class, 'index']);
+		Route::get('/cartera', [CarteraController::class, 'index'])->middleware('permission:cartera read');
+		Route::get('/facturaciones', [FacturacionController::class, 'indexPdf'])->middleware('permission:facturaciones read');
+		Route::get('/impuestosiva', [ImpuestosIvaController::class, 'index'])->middleware('permission:impuestos_iva read');
+		Route::get('/estadisticas', [EstadisticasController::class, 'index'])->middleware('permission:estadisticas read');
 		//TAREAS
-		Route::get('/proyectos', [ProyectosController::class, 'index']);
+		Route::get('/proyectos', [ProyectosController::class, 'index'])->middleware('permission:proyectos read');
 		// TURNO
 		Route::get('/turnos', [TurnosController::class, 'index']);
-		Route::post('/turnos', [TurnosController::class, 'create']);
+		Route::post('/turnos', [TurnosController::class, 'create'])->middleware('permission:turnos create');
 		Route::get('/turnos-event', [TurnosController::class, 'read']);
 		Route::post('/turnos-mensaje/{id}', [TurnosController::class, 'createMensaje']);
 		Route::post('/turnos-evento', [TurnosController::class, 'createEvento']);
@@ -213,9 +196,9 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		Route::post('/archivos-cache', [ArchivosCacheController::class, 'store']);
 		Route::delete('/archivos-cache', [ArchivosCacheController::class, 'delete']);
 		//EMAIL
-		Route::get('/email', [EmailController::class, 'index']);
+		Route::get('/email', [EmailController::class, 'index'])->middleware('permission:email read');
 		//NOTIFICACIONES
-		Route::get('/notificaciones', [EcoController::class, 'index']);
+		Route::get('/notificaciones', [EcoController::class, 'index'])->middleware('permission:notificaciones read');
 		
 	});
 	

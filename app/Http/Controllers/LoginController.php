@@ -226,17 +226,8 @@ class LoginController extends Controller
                 // $user->tokens()->delete();
             }
 
-            $plainTextToken = '';
-            if ($user->remember_token) {
-                
-                $token = $user->createToken("web_token");
-                $plainTextToken = $token->plainTextToken;
-                $user->remember_token = $plainTextToken;
-            } else {
-                $token = $user->createToken("web_token");
-                $plainTextToken = $token->plainTextToken;
-                $user->remember_token = $plainTextToken;
-            }
+            $plainTextToken = $user->createToken("web_token")->plainTextToken;
+            $user->remember_token = null; // ahí quedaba el token a la vista
 
             $idEmpresa = $user->id_empresa;
 

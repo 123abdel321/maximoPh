@@ -6,6 +6,7 @@ use DB;
 use Config;
 use App\Mail\GeneralEmail;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Traits\SoloLoPropio;
 use App\Events\PrivateMessageEvent;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Mail;
@@ -45,6 +46,8 @@ use App\Models\Portafolio\DocumentosGeneral;
 
 class FacturacionController extends Controller
 {
+    use SoloLoPropio;
+
     protected $saldoBase = 0;
     protected $facturas = null;
     protected $prontoPago = false;
@@ -1337,6 +1340,10 @@ class FacturacionController extends Controller
 
     public function showPdf(Request $request)
     {
+        if (!$request->user()->canAny(['facturaciones read', 'facturacion read']) && $request->get('id_nit') != $this->nitPropio($request->user())?->id) {
+            return $this->sinAcceso();
+        }
+
         $empresa = Empresa::where('token_db_maximo', $request->user()['has_empresa'])->first();
         // $data = (new FacturacionPdf($empresa, $request->get('id_nit'), $request->get('periodo')))->buildPdf()->getData();
         // return view('pdf.facturacion.facturaciones', $data);
