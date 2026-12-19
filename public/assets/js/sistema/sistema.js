@@ -160,9 +160,7 @@ $('.water').show();
 $("#titulo-view").text('Inicio');
 $('#containner-dashboard').load('/dashboard', function() {
     $('.water').hide();
-    if (idRolUsuario == 3 || idRolUsuario == 5 || idRolUsuario == 11) {
-        $("#menu-propietarios").show();
-    }
+    if (window.pintarInicio) pintarInicio();
 });
 
 $(document).ajaxError(function myErrorHandler(event, xhr, ajaxOptions, thrownError) {

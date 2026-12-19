@@ -123,6 +123,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		//INICIO
 		Route::get('/home', [HomeController::class, 'index'])->name('home');
 		Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('dashboard');
+		Route::post('/home/favorito', [HomeController::class, 'favorito'])->name('home.favorito');
 		//TABLAS
 		Route::get('/nit', [NitController::class, 'index'])->middleware('permission:cedulas_nits read');
 		Route::get('/zona', [ZonasController::class, 'index'])->middleware('permission:zona read');

@@ -146,7 +146,7 @@ class ArchivosCacheController extends Controller
                 ->where('id', $request->get('id'))
                 ->first();
 
-            $personal = ['novedades update', 'pqrsf responder', 'porteria eventos', 'porteria update', 'turnos create', 'turnos update', 'notificaciones read'];
+            $personal = ['novedades update', 'pqrsf responder', 'porteria eventos', 'turnos create', 'turnos update', 'notificaciones read'];
             if ($file && $file->created_by != $request->user()->id && !$request->user()->canAny($personal)) {
                 return $this->sinAcceso();
             }

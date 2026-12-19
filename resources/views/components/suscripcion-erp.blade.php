@@ -22,19 +22,22 @@
         if (aviso.tipo === 'vencida') titulo = 'La suscripción de Portafolio ERP venció hace ' + dias;
         if (aviso.tipo === 'restringida') titulo = 'La empresa está ' + aviso.estado + ' en Portafolio ERP';
 
-        let texto = 'Total a pagar: $' + Number(aviso.total).toLocaleString('es-CO');
-        if (aviso.meses.length) texto += ' (' + aviso.meses.join(', ') + ')';
+        const texto = aviso.meses.length ? 'Meses por pagar: ' + aviso.meses.join(', ') + '.' : 'Págala para no perder el acceso.';
 
-        const boton = $('<a class="btn btn-sm btn-light mb-0" target="_blank" rel="noopener">Pagar suscripción</a>')
+        const boton = $('<a class="ini-boton" target="_blank" rel="noopener">Pagar ahora</a>')
             .attr('href', aviso.url)
             // Al volver de pagar se consulta de nuevo, sin esperar a que venza lo guardado
             .on('click', () => $(window).off('focus.suscripcionErp').one('focus.suscripcionErp', () => cargarSuscripcionErp(true)));
 
-        $('<div class="alert d-flex flex-wrap align-items-center justify-content-between gap-3 text-white" role="alert"></div>')
-            .addClass(vencida ? 'alert-danger' : 'alert-warning')
+        $('<section class="ini-sus" role="alert"></section>')
+            .addClass(vencida ? 'ini-sus-vencida' : 'ini-sus-por_vencer')
             .append(
-                $('<div></div>').append($('<strong class="d-block"></strong>').text(titulo), $('<span class="text-sm"></span>').text(texto)),
-                boton
+                '<i class="ini-sus-icono fas fa-exclamation" aria-hidden="true"></i>',
+                $('<div class="ini-sus-texto"></div>').append($('<h2></h2>').text(titulo), $('<p></p>').text(texto)),
+                $('<div class="ini-sus-pago"></div>').append(
+                    $('<span>Total a pagar </span>').append($('<strong></strong>').text('$ ' + Number(aviso.total).toLocaleString('es-CO'))),
+                    boton
+                )
             )
             .appendTo(caja);
     }

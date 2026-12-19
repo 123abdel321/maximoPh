@@ -74,7 +74,7 @@
                         @if ($item->url == 'estadocuenta' && Auth::user()->has_empresa == 'maximo_pruebas_123456')
                         @else
                             <li class="nav-item tipo_menu_{{ $item->tipo_menu }}">
-                                <a class="nav-link button-side-nav" id="sidenav_{{ $item->url }}" onclick="openNewItem('{{ $item->url }}', '{{ $item->nombre }}', '{{ $item->icon }}')" style="margin-left: 20px;">
+                                <a class="nav-link button-side-nav" id="sidenav_{{ $item->url }}" data-view="{{ $item->url }}" data-nombre="{{ $item->nombre }}" data-icon="{{ $item->icon }}" data-grupo="{{ $menu[0]->padre->nombre }}" onclick="openNewItem('{{ $item->url }}', '{{ $item->nombre }}', '{{ $item->icon }}')" style="margin-left: 20px;">
                                     <span class="nav-link-text ms-1">{{ $item->nombre }}</span>
                                 </a>
                             </li>

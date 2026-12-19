@@ -1,163 +1,33 @@
-<style>
-    .add-menu {
-        z-index: 1;
-        height: 100px;
-        width: 100px;
-        cursor: pointer;
-        transition: 0.2s;
-        border-radius: 10px;
-        border: dashed white;
-        text-align-last: center;
-        background-color: #f0f8ff42;
-        margin-bottom: 10px;
-    }
-
-    .menu-primary {
-        z-index: 1;
-        height: 100px;
-        width: 120px;
-        cursor: pointer;
-        transition: 0.2s;
-        border-radius: 10px;
-        border: white;
-        text-align-last: center;
-        background-color: #184a58;
-        margin-bottom: 10px;
-        border-style: outset;
-        transition-duration: 0.5s;
-        align-content: center;
-        margin-left: 20px;
-    }
-
-    .menu-primary-disabled {
-        z-index: 1;
-        height: 100px;
-        width: 120px;
-        cursor: no-drop;
-        transition: 0.2s;
-        border-radius: 10px;
-        border: white;
-        text-align-last: center;
-        background-color: #183c46;
-        margin-bottom: 10px;
-        border-style: hidden;
-        transition-duration: 0.5s;
-        align-content: center;
-        margin-left: 20px;
-    }
-
-    .menu-primary:hover {
-        background-color: #1a616e;
-        border-style: solid;
-    }
-
-    .add-menu:hover {
-        background-color: #f0f8ffad;
-    }
-
-    .text-menu {
-        width: 120%;
-        margin-left: -10px;
-        color: beige;
-        text-align: -webkit-center;
-        line-height: normal;
-        font-size: 15px;
-    }
-
-    .text-menu-disabled {
-        width: 120%;
-        margin-left: -10px;
-        color: #f5f5dc85;
-        text-align: -webkit-center;
-        line-height: normal;
-        font-size: 15px;
-    }    
-
-    .icon-menu-carta {
-        margin-top: 10px;
-        margin-bottom: 10px;
-        color: white;
-        font-size: 20px !important;
-    }
-
-    .icon-menu-carta-disabled {
-        margin-top: 10px;
-        margin-bottom: 10px;
-        color: #f5f5dc85;
-        font-size: 20px !important;
-    }
-    
-</style>
-<div class="container-fluid py-2 p-5">
+{{-- Inicio, con el mismo diseño de Portafolio ERP --}}
+<div class="ini">
     @if ($ver_suscripcion_erp)
         @include('components.suscripcion-erp')
     @endif
-    <div id="menu-propietarios"  class="row" style="display: none; place-content: center !important;">
 
-        @if (Auth::user()->has_empresa != 'maximo_pruebas_123456')
-            <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary" onclick="openNewItem('estadocuenta', 'Estado de cuenta', 'fas fa-poll-h')">
-                <i class="fas fa-file-invoice-dollar icon-menu-carta"></i>
-                <p class="text-menu">
-                    FACTURA
-                </p>
+    @if ($menus_propietario)
+        {{-- Propietarios, inquilinos y residentes: solo estos, sin buscador ni favoritos --}}
+        <section class="ini-menus" aria-label="Menús">
+            <div class="ini-lista">
+                <h3>¿Qué necesitas hacer?</h3>
+                @foreach ($menus_propietario as $menu)
+                    <div class="ini-menu ini-fijo">
+                        <button type="button" class="ini-abrir" onclick="{{ $menu['abrir'] }}">
+                            <i class="{{ $menu['icon'] }}" aria-hidden="true"></i>
+                            <span>{{ $menu['nombre'] }}<small>{{ $menu['texto'] }}</small></span>
+                        </button>
+                    </div>
+                @endforeach
             </div>
-        @endif
-
-        <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary" onclick="openNewItem('pqrsf', 'PQRSF', 'fas fa-comments')">
-            <i class="fas fa-table icon-menu-carta"></i>
-            <p class="text-menu">
-                PQRSF
-            </p>
-        </div>
-
-        <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary" onclick="openNewItem('familia', 'Familia', 'fas fa-user-shield')">
-            <i class="fas fa-table icon-menu-carta"></i>
-            <p class="text-menu">
-                FAMILIA
-            </p>
-        </div>
-
-        <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary" onclick="openNewItem('porteria', 'Porteria', 'fas fa-user-shield')">
-            <i class="fas fa-user-shield icon-menu-carta"></i>
-            <p class="text-menu">
-                PORTERIA
-            </p>
-        </div>
-
-        <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary" onclick="window.open('/paz-y-salvo', '_blank');">
-            <i class="fas fa-scroll icon-menu-carta" aria-hidden="true"></i>
-            <p class="text-menu">
-                PAZ Y SALVO
-            </p>
-        </div>
-
-        <!-- <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary-disabled">
-            <i class="fa fa-lock icon-menu-carta-disabled" aria-hidden="true"></i>
-            <p class="text-menu-disabled">
-                CLASIFICADOS
-            </p>
-        </div>
-
-        <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary-disabled">
-            <i class="fa fa-lock icon-menu-carta-disabled" aria-hidden="true"></i>
-            <p class="text-menu-disabled">
-                ZONAS COMUNES
-            </p>
-        </div>
-
-        <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary-disabled">
-            <i class="fa fa-lock icon-menu-carta-disabled" aria-hidden="true"></i>
-            <p class="text-menu-disabled">
-                ASAMBLEA
-            </p>
-        </div>
-
-        <div class="col-6 col-xl-6 col-lg-4 col-sm-3 col-md-2 menu-primary-disabled">
-            <i class="fa fa-lock icon-menu-carta-disabled" aria-hidden="true"></i>
-            <p class="text-menu-disabled">
-                PROVEEDORES
-            </p>
-        </div> -->
-
-    </div>
+        </section>
+    @else
+        {{-- Lo llena inicio.js con los menús que este usuario puede ver --}}
+        <section class="ini-menus" aria-label="Menús">
+            <label class="ini-buscar">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" id="inicio-buscar" placeholder="¿Qué necesitas hacer?" aria-label="Buscar un menú" autocomplete="off">
+                <kbd>Ctrl K</kbd>
+            </label>
+            <div class="ini-lista" id="inicio-lista"></div>
+        </section>
+    @endif
 </div>

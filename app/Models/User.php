@@ -65,6 +65,12 @@ class User extends Authenticatable
         $this->attributes['password'] = bcrypt($value);
     }
 
+    /** Los menús que fijó en Inicio. */
+    public function favoritos(): array
+    {
+        return json_decode($this->menus_favoritos ?? '', true) ?: [];
+    }
+
     public function empresasExternas(){
 		return $this->hasMany("App\Models\Empresa\UsuarioEmpresa","id_usuario");
 	}

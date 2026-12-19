@@ -24,6 +24,8 @@
     <link href="{{ asset('assets/css/sistema/dataTables.bootstrap5.min.css') }}" rel="stylesheet" />
     <link href="{{ asset('assets/css/sistema/responsive.bootstrap5.min.css') }}" rel="stylesheet" />
     <link href="{{ asset('assets/css/sistema/app.css') }}?v={{ config('app.version') }}" rel="stylesheet" />
+    <!-- INICIO -->
+    <link href="{{ asset('assets/css/sistema/inicio.css') }}?v={{ config('app.version') }}" rel="stylesheet" />
     <!-- SELECT 2 -->
     <link href="{{ asset('assets/css/sistema/select2.min.css') }}" rel="stylesheet" />
     <link href="{{ asset('assets/css/sistema/select2-bootstrap-5-theme.min.css') }}" rel="stylesheet" />
@@ -221,6 +223,7 @@
     @livewireScripts
 
     <script>
+        const usuarioInicio = @json(['id' => auth()->id(), 'favoritos' => auth()->user()->favoritos()]);
         const idRolUsuario = @json($rol_usuario);
         const is_owner = @json($is_owner);
         const id_usuario_logeado = @json(auth()->user()->id);
@@ -293,6 +296,8 @@
 
     <!-- SISTEMA -->
     <script src="{{ asset('assets/js/sistema/sistema.js') }}?v={{ config('app.version') }}"></script>
+    <!-- INICIO -->
+    <script src="{{ asset('assets/js/sistema/inicio.js') }}?v={{ config('app.version') }}"></script>
     <!-- NOTIFICACIONES -->
     <script src="{{ asset('assets/js/sistema/notificaciones.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/mensajes.js') }}?v={{ config('app.version') }}"></script>
