@@ -91,7 +91,7 @@ class SendSingleEmail implements ShouldQueue
                 $attachments
             );
 
-            $sendEcoEmail->setToken($this->ecoToken)->send();
+            $this->revisarRespuesta($sendEcoEmail->setToken($this->ecoToken)->send());
     
         } catch (\Throwable $exception) {
             Log::error('SendSingleEmail falló', [
@@ -102,6 +102,25 @@ class SendSingleEmail implements ShouldQueue
             ]);
             throw $exception; 
         }
+    }
+
+    /** Eco puede rechazar el correo, por ejemplo por falta de saldo: no se puede dar por enviado. */
+    private function revisarRespuesta(object $respuesta): void
+    {
+        $motivo = SendEcoEmail::motivoRechazo($respuesta);
+        if ($motivo === null) {
+            return;
+        }
+
+        $temporal = $respuesta->status === 429 || $respuesta->status >= 500;
+        if ($temporal && $this->attempts() < $this->tries) {
+            Log::warning('SendSingleEmail: Eco no aceptó el correo, se reintenta', ['email' => $this->email, 'motivo' => $motivo]);
+            $this->release(60);
+            return;
+        }
+
+        // Queda en failed_jobs: al tener saldo se reenvía con queue:retry. No lanza, para no tumbar la venta si la cola es sync
+        $this->fail(new \RuntimeException("Eco no aceptó el correo: {$motivo}"));
     }
 
     public function failed(\Throwable $exception)

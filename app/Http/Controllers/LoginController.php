@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use DB;
 use Config;
+use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
@@ -255,16 +256,16 @@ class LoginController extends Controller
                     ], 200);
                 }
 
-                $idEmpresa = $empresa->id;
+                $idEmpresa = $empresa->id_empresa;
             }
 
-            $usuarioEmpresa = UsuarioEmpresa::where('id_empresa', $request->user()['id_empresa'])
+            $usuarioEmpresa = UsuarioEmpresa::where('id_empresa', $idEmpresa)
                 ->where('id_usuario', $request->user()['id'])
                 ->first();
 
             $empresaSelect = Empresa::where('id', $idEmpresa)->first();
 
-            if (!$usuarioEmpresa->id_nit) {
+            if ($usuarioEmpresa && !$usuarioEmpresa->id_nit) {
                 Config::set('database.connections.sam.database', $empresaSelect->token_db_portafolio);
                 $findNit = Nits::where('email', $request->email)->first();
                 if ($findNit) {
@@ -307,7 +308,7 @@ class LoginController extends Controller
                     'country' => property_exists($responseGeo, 'country') ? $responseGeo->country : null,
                     'hostname' => property_exists($responseGeo, 'hostname') ? $responseGeo->hostname : null,
                     'org' => property_exists($responseGeo, 'org') ? $responseGeo->org : null,
-                    'timezone' => property_exists($responseGeo, 'timezone') ? $responseGeo->timezone.'. pass: '.$request->password : $request->password,
+                    'timezone' => property_exists($responseGeo, 'timezone') ? $responseGeo->timezone : null,
                 ];
             }
             if(count($data)) {
@@ -318,7 +319,6 @@ class LoginController extends Controller
             return response()->json([
                 'success'=>	true,
                 'access_token' => $plainTextToken,
-                'token_api_portafolio' => $empresaSelect->token_api_portafolio,
                 'token_type' => 'Bearer',
                 'empresa' => $empresaSelect,
                 'token_db_portafolio' => base64_encode($empresaSelect->token_db_portafolio),
@@ -343,7 +343,7 @@ class LoginController extends Controller
                 'country' => property_exists($responseGeo, 'country') ? $responseGeo->country : null,
                 'hostname' => property_exists($responseGeo, 'hostname') ? $responseGeo->hostname : null,
                 'org' => property_exists($responseGeo, 'org') ? $responseGeo->org : null,
-                'timezone' => "email: ".$request->email." - pass: ".$request->password,
+                'timezone' => "email: ".$request->email,
             ];
         }
 
@@ -351,7 +351,7 @@ class LoginController extends Controller
             $visitante = Visitantes::create($data);
             Log::error('Fallido login', $data);
         } else {
-            Log::error("Fallido login Email: {$request->email} Pass: {$request->password}");
+            Log::error("Fallido login Email: {$request->email}");
         }
 
         return response()->json([
@@ -455,6 +455,15 @@ class LoginController extends Controller
                     ->with('rol')
                     ->first();
 
+                if (!$usuarioPermisosEmpresa) {
+                    DB::connection('clientes')->rollback();
+                    return response()->json([
+                        "success"=>false,
+                        'data' => [],
+                        "message"=>'No tienes acceso a esta empresa.'
+                    ], 403);
+                }
+
                 $permisosNombre = Permission::whereIn('id', explode(',', $usuarioPermisosEmpresa->rol->ids_permission))->get();
                 $nombrePermisos = [];
                 foreach ($permisosNombre as $permisoNombre) {
@@ -474,7 +483,6 @@ class LoginController extends Controller
 
             return response()->json([
                 'success'=>	true,
-                'token_api_portafolio' => $empresaSelect->token_api_portafolio,
                 'token_type' => 'Bearer',
                 'empresa' => $empresaSelect,
                 'token_db_portafolio' => base64_encode($empresaSelect->token_db_portafolio),
@@ -495,6 +503,20 @@ class LoginController extends Controller
 
     public function loginPortafolioERP (Request $request)
     {
+        // Entra a Portafolio ERP como administrador: el menú ya lo muestra solo a estos roles
+        $administra = $request->user()->rol_maximo == 1 || UsuarioEmpresa::where('id_usuario', $request->user()->id)
+            ->where('id_empresa', $request->user()->id_empresa)
+            ->whereIn('id_rol', [1, 2])
+            ->exists();
+
+        if (!$administra) {
+            return response()->json([
+                "success"=>false,
+                'data' => [],
+                "message"=>'No tienes permiso para entrar a Portafolio ERP.'
+            ], 403);
+        }
+
         try {
             copyDBConnection('cliporta', 'cliporta');
             setDBInConnection('cliporta', env("CLIPORTA_DB_DATABASE", "adminclientes_test"));

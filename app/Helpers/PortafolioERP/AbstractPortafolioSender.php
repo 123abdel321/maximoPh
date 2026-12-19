@@ -8,6 +8,8 @@ use App\Models\Empresa\Empresa;
 
 abstract class AbstractPortafolioSender
 {
+    protected int $timeout = 60;
+
     public abstract function getEndpoint(): string;
     public abstract function getMethod(): string;
     public abstract function getParams(): array;
@@ -31,7 +33,7 @@ abstract class AbstractPortafolioSender
                 'X-Requested-With' => 'XMLHttpRequest',
                 'Authorization' => $bearerToken,
             ])
-            ->timeout(60);
+            ->timeout($this->timeout);
 
         switch ($method) {//TIPOS DE METODOS
             case 'GET':

@@ -124,7 +124,6 @@ function instalacionempresaInit() {
             }).done((res) => {
                 if(res.success){
                     localStorage.setItem("token_db_portafolio", res.token_db_portafolio);
-                    localStorage.setItem("auth_token_erp", res.token_api_portafolio);
                     localStorage.setItem("empresa_nombre", res.empresa.razon_social);
                     localStorage.setItem("notificacion_code", res.notificacion_code);
                     localStorage.setItem("notificacion_code_general", res.notificacion_code_general);

@@ -89,6 +89,9 @@
     
 </style>
 <div class="container-fluid py-2 p-5">
+    @if ($ver_suscripcion_erp)
+        @include('components.suscripcion-erp')
+    @endif
     <div id="menu-propietarios"  class="row" style="display: none; place-content: center !important;">
 
         @if (Auth::user()->has_empresa != 'maximo_pruebas_123456')

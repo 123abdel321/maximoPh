@@ -43,6 +43,11 @@ class Empresa extends Model
         'fecha_ultimo_cierre'
 	];
 
+    /** Es una llave de administrador en Portafolio ERP: nunca debe salir en una respuesta. */
+    protected $hidden = [
+        'token_api_portafolio',
+    ];
+
     public function usuario () {
 		return $this->hasOne("App\Models\User", "id", "id_usuario_owner");
 	}

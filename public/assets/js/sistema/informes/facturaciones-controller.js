@@ -484,6 +484,9 @@ function formatInmuebleReciboSelection (inmueble) {
 }
 
 channelEmailNofiticacion.bind('notificaciones', function(data) {
+    if (data.message) agregarToast('error', 'Envíos sin salir', data.message);
+    if (data.tipo === 'error') return;
+
     let mensaje = `Total de facturas enviadas: ${data.total_envios}`;
     agregarToast('exito', 'Email enviados', mensaje, true);
 });

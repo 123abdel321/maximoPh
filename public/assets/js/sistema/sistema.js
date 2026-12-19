@@ -5,14 +5,14 @@ if (host.includes("maximoph.co")) {
     base_url = "https://maximoph.co/api/";
     base_web = "https://maximoph.co/";
     base_web_erp = "https://app.portafolioerp.com/";
-    base_url_erp = "https://app.portafolioerp.com/api/";
+    base_url_erp = base_url + "erp/"; // pasa por nuestro servidor: la llave de Portafolio no sale al navegador
     base_url_eco = "https://eco.portafolioerp.com/api/";
 } else if (host.includes("127.0.0.1:8090")) {
     // Desarrollo en red local
     base_url = "http://127.0.0.1:8090/api/";
     base_web = "http://127.0.0.1:8090/";
     base_web_erp = "http://localhost:8000/";
-    base_url_erp = "http://localhost:8000/api/";
+    base_url_erp = base_url + "erp/";
     // base_url_eco = "http://127.0.0.1:8989/api/";
     base_url_eco = "https://eco.portafolioerp.com/api/";
 
@@ -42,7 +42,7 @@ let channelMensajeria = null;
 let channelMensajeriaPrivada = null;
 
 const auth_token = localStorage.getItem("auth_token");
-const auth_token_erp = localStorage.getItem("auth_token_erp");
+localStorage.removeItem("auth_token_erp"); // borra la llave que guardaban las versiones anteriores
 const iconNavbarSidenavMaximo = document.getElementById('iconNavbarSidenavMaximo');
 var menuOpen = false;
 
@@ -58,11 +58,7 @@ const headers = {
     'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
 };
 
-const headersERP = {
-    "Authorization": auth_token_erp,
-    "Content-Type": "application/json",
-    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-};
+const headersERP = headers;
 
 const medidasSwiper = [
     'translate3d(calc(13% - 480px), 0px, -200px) rotateZ(4deg) scale(1);',
@@ -607,7 +603,6 @@ function closeSessionProfile() {
     }).done((res) => {
         localStorage.setItem("token_db_portafolio", '');
         localStorage.setItem("auth_token", '');
-        localStorage.setItem("auth_token_erp", '');
         localStorage.setItem("empresa_nombre", '');
         localStorage.setItem("notificacion_code", '');
         localStorage.setItem("notificacion_code_general", '');

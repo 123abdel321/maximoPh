@@ -51,6 +51,8 @@
         <div class="card mb-4" style="content-visibility: auto; overflow: auto; background-color: transparent; box-shadow: none;">
             <div class="card-body row">
 
+                <div class="row" id="saldo-eco"></div>
+
                 <ul class="nav nav-tabs" role="tablist" style="border-bottom: none;">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="whatsapp-tab" style="font-size: 15px !important; font-weight: bold; margin-right: 2px; color: black;" data-bs-toggle="tab" data-bs-target="#whatsapp" type="button" role="tab" aria-controls="whatsapp" aria-selected="true">

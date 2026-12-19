@@ -437,6 +437,14 @@ class UsuariosController extends Controller
             ], 422);
         }
         
+        if (!$this->administraEmpresa($request)) {
+            return response()->json([
+                "success" => false,
+                'data' => [],
+                "message" => 'No administras esta empresa.'
+            ], 403);
+        }
+
         try {
             DB::connection('clientes')->beginTransaction();
 
@@ -482,8 +490,25 @@ class UsuariosController extends Controller
         }
     }
 
+    /** Solo se asignan o quitan usuarios en las empresas que uno mismo administra. */
+    private function administraEmpresa(Request $request): bool
+    {
+        return $request->user()->rol_maximo == 1 || UsuarioEmpresa::where('id_usuario', $request->user()->id)
+            ->where('id_empresa', $request->get('id_empresa'))
+            ->whereIn('id_rol', [1, 2])
+            ->exists();
+    }
+
     public function deleteEmpresas (Request $request)
     {
+        if (!$this->administraEmpresa($request)) {
+            return response()->json([
+                "success" => false,
+                'data' => [],
+                "message" => 'No administras esta empresa.'
+            ], 403);
+        }
+
         try {
 
             DB::connection('clientes')->beginTransaction();

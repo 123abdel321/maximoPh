@@ -21,6 +21,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 //HELPER
 use App\Helpers\helpers;
 use App\Helpers\Eco\SendEcoWhatsApp;
+use App\Jobs\Concerns\CuentaEnviosEco;
 use App\Helpers\Printers\FacturacionPdf;
 use App\Helpers\DocumentoGeneralController;
 //MODELS
@@ -35,7 +36,7 @@ use App\Models\Sistema\FacturacionDetalle;
 use App\Models\Portafolio\DocumentosGeneral;
 class ProcessEnvioFacturaWhatsapp implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, CuentaEnviosEco;
 
     public $tries = 1;
     public $timeout = 900;
@@ -125,8 +126,8 @@ class ProcessEnvioFacturaWhatsapp implements ShouldQueue
                     ->saveStorageNormalName();
                 if (!$facturaPdf) continue;
                 
-                $countFacturasEnviadas++;
-                
+                $facturaEnviada = false;
+
                 $whatsappToSend = array_filter([
                     $nit->telefono_1 ?: null,
                     ($nit->telefono_2 && $nit->telefono_2 != $nit->telefono_1) ? $nit->telefono_2 : null
@@ -158,16 +159,16 @@ class ProcessEnvioFacturaWhatsapp implements ShouldQueue
                     );
 
                     $response = $sender->setToken($this->ecoToken)->send();
+                    $facturaEnviada = $this->aceptadoPorEco($response) || $facturaEnviada;
+                    if ($this->sinSaldoEco) break;
                 }
+
+                if ($facturaEnviada) $countFacturasEnviadas++;
+                if ($this->sinSaldoEco) break;
             }
 
             $urlEventoNotificacion = $this->empresa->token_db_maximo.'_'.$this->id_usuario;
-            event(new PrivateMessageEvent('facturacion-email-'.$urlEventoNotificacion, [
-                'tipo' => 'exito',
-                'success' =>  true,
-                'total_envios' => $countFacturasEnviadas,
-                'action' => 2
-            ]));
+            event(new PrivateMessageEvent('facturacion-email-'.$urlEventoNotificacion, $this->avisoEco($countFacturasEnviadas)));
 
 		} catch (Exception $exception) {
 			Log::error('ProcessEnvioFacturaEmail al enviar facturación a PortafolioERP', [

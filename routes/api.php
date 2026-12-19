@@ -4,6 +4,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 //EMPRESA
 use App\Http\Controllers\Empresa\EcoController;
+use App\Http\Controllers\Empresa\SuscripcionErpController;
+use App\Http\Controllers\Empresa\PuenteErpController;
 use App\Http\Controllers\Empresa\ApiController;
 use App\Http\Controllers\Empresa\PerfilController;
 use App\Http\Controllers\Empresa\UsuariosController;
@@ -93,7 +95,12 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 
 Route::group(['middleware' => ['auth:sanctum']], function() {
 
+    //SUSCRIPCIÓN DE PORTAFOLIO ERP
+    Route::get('suscripcion-erp', [SuscripcionErpController::class, 'show']);
+
     Route::group(['middleware' => ['clientconnection']], function() {
+        //CONSULTAS A PORTAFOLIO ERP
+        Route::match(['get', 'post', 'put', 'delete'], 'erp/{ruta}', [PuenteErpController::class, 'reenviar'])->where('ruta', '[a-z\-/]+');
         //ACEPTAR TERMINOS & CONDICIONES
         
         Route::controller(ApiController::class)->group(function () {
@@ -249,17 +256,17 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
         });
         //USUARIOS
         Route::controller(UsuariosController::class)->group(function () {
-            Route::get('usuarios', 'generate');
-            Route::post('usuarios', 'create');
-            Route::put('usuarios', 'update');
-            Route::delete('usuarios', 'delete');
-            Route::post('usuarios-sync', 'sync');
-            Route::post('usuarios-welcome', 'welcome');
-            Route::post('usuarios-welcome-multiple', 'welcomeMultiple');
+            Route::get('usuarios', 'generate')->middleware('can:usuarios read');
+            Route::post('usuarios', 'create')->middleware('can:usuarios create');
+            Route::put('usuarios', 'update')->middleware('can:usuarios update');
+            Route::delete('usuarios', 'delete')->middleware('can:usuarios delete');
+            Route::post('usuarios-sync', 'sync')->middleware('can:usuarios read');
+            Route::post('usuarios-welcome', 'welcome')->middleware('can:usuarios read');
+            Route::post('usuarios-welcome-multiple', 'welcomeMultiple')->middleware('can:usuarios read');
             Route::get('usuarios/combo', 'combo');
-            Route::get('generate-empresa', 'generateEmpresas');
-            Route::post('usuario-empresa', 'createEmpresas');
-            Route::delete('usuario-empresa', 'deleteEmpresas');
+            Route::get('generate-empresa', 'generateEmpresas')->middleware('can:usuarios read');
+            Route::post('usuario-empresa', 'createEmpresas')->middleware('can:usuarios read');
+            Route::delete('usuario-empresa', 'deleteEmpresas')->middleware('can:usuarios read');
             
         });
         //IMPORTADOR PAGOS
@@ -282,8 +289,8 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
         });
         //EMPRESA
         Route::controller(InstaladorController::class)->group(function () {
-            Route::get('empresas', 'generate');
-            Route::get('empresas-combo', 'comboEmpresas');
+            Route::get('empresas', 'generate')->middleware('can:instalacion_empresa read');
+            Route::get('empresas-combo', 'comboEmpresas')->middleware('can:usuarios read');
         });
         //NOTIFICACIONES
         Route::controller(NotificacionesController::class)->group(function () {
@@ -309,10 +316,10 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
         });
         // ROLES
         Route::controller(RolesController::class)->group(function () {
-            Route::get('roles', 'read');
-            Route::put('roles', 'update');
-            Route::post('roles', 'create');
-            Route::delete('roles', 'delete');
+            Route::get('roles', 'read')->middleware('can:roles read');
+            Route::put('roles', 'update')->middleware('can:roles update');
+            Route::post('roles', 'create')->middleware('can:roles create');
+            Route::delete('roles', 'delete')->middleware('can:roles delete');
             Route::get('roles-combo', 'combo');
         });        
         //PASARELA

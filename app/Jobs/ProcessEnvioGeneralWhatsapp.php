@@ -16,6 +16,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 //HELPER
 use App\Helpers\Eco\SendEcoWhatsApp;
+use App\Jobs\Concerns\CuentaEnviosEco;
 //MODELS
 use App\Models\Sistema\Zonas;
 use App\Models\Portafolio\Nits;
@@ -26,7 +27,7 @@ use App\Models\Sistema\InmuebleNit;
 
 class ProcessEnvioGeneralWhatsapp implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, CuentaEnviosEco;
 
     public $tries = 1;
     public $plantilla;
@@ -140,27 +141,23 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
                 ]);
 
                 foreach ($whatsappToSend as $whatsapp) {
-                    $whatsappIndex++;
-                    $this->enviarWhatsappIndividual($whatsapp, $nit);
+                    if ($this->enviarWhatsappIndividual($whatsapp, $nit)) $whatsappIndex++;
+                    if ($this->sinSaldoEco) break 2;
                 }
             }
 
             // Enviar a whatsapp adicionales
             foreach ($numerosAdicionales as $index => $whatsapp) {
-                $whatsappIndex++;
-                $this->enviarWhatsappIndividual($whatsapp, (object)[
+                if ($this->sinSaldoEco) break;
+                $aceptado = $this->enviarWhatsappIndividual($whatsapp, (object)[
                     'primer_nombre' => 'Usuario Maximo PH',
                     'id_nit' => null
                 ]);
+                if ($aceptado) $whatsappIndex++;
             }
 
             $urlEventoNotificacion = $this->empresa->token_db_maximo.'_'.$this->id_usuario;
-            event(new PrivateMessageEvent('facturacion-email-'.$urlEventoNotificacion, [
-                'tipo' => 'exito',
-                'success' =>  true,
-                'total_envios' => $whatsappIndex,
-                'action' => 2
-            ]));
+            event(new PrivateMessageEvent('facturacion-email-'.$urlEventoNotificacion, $this->avisoEco($whatsappIndex)));
 
         } catch (Exception $exception) {
             Log::error('ProcessEnvioGeneralEmail Error', [
@@ -207,9 +204,9 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
 
 
     /**
-     * Envía un WhatsApp individual con delay
+     * Envía un WhatsApp individual. Devuelve si Eco lo aceptó.
      */
-    private function enviarWhatsappIndividual($whatsapp, $nit)
+    private function enviarWhatsappIndividual($whatsapp, $nit): bool
     {
         $whatsappData = $this->buildTemplateParameters($nit);
 
@@ -230,7 +227,7 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
             $this->plantilla,
         );
 
-        $sender->setToken($this->ecoToken)->send();
+        return $this->aceptadoPorEco($sender->setToken($this->ecoToken)->send());
     }
 
     public function failed($exception)

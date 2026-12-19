@@ -156,8 +156,8 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		//ADMINISTRATIVO
 		Route::post('/loadrut', [InstaladorController::class, 'rut']);
 		Route::get('/instalacionempresa', [InstaladorController::class, 'index']);
-		Route::post('/instalacionempresa', [InstaladorController::class, 'instalacionEmpresa']);
-		Route::post('/actualizarempresa', [InstaladorController::class, 'actualizarDatos']);
+		Route::post('/instalacionempresa', [InstaladorController::class, 'instalacionEmpresa'])->middleware('can:instalacion_empresa create');
+		Route::post('/actualizarempresa', [InstaladorController::class, 'actualizarDatos'])->middleware('can:instalacion_empresa read');
 		Route::get('/estadocuenta', [EstadoCuentaController::class, 'index']);
 		//PERFIL
 		Route::get('/perfil', [PerfilController::class, 'index']);

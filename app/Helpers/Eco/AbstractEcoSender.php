@@ -51,6 +51,20 @@ abstract class AbstractEcoSender
 		];
     }
 
+    /** Por qué Eco no aceptó el envío, o null si lo aceptó. */
+    public static function motivoRechazo(object $respuesta): ?string
+    {
+        if ($respuesta->status < 400) {
+            return null;
+        }
+
+        // En los errores de validación el mensaje llega como lista por campo
+        $mensaje = $respuesta->response->message ?? null;
+        $mensaje = is_array($mensaje) ? implode(' ', \Illuminate\Support\Arr::flatten($mensaje)) : $mensaje;
+
+        return $mensaje ?: "Eco respondió con error {$respuesta->status}.";
+    }
+
     private function getUrl()
 	{
         return "{$this->endPoint}{$this->getEndpoint()}";

@@ -43,4 +43,8 @@ return [
         'phone_number' => env('TWILIO_WHATSAPP_FROM'),
     ],
 
+    'eco' => [
+        'registro_clave' => env('ECO_REGISTRO_CLAVE'), // = REGISTRO_CLAVE de Eco
+    ],
+
 ];

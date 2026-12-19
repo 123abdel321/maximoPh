@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Http\Controllers\Empresa\SuscripcionErpController;
 //MODELS
 use App\Models\Empresa\Empresa;
 use App\Models\Sistema\Entorno;
@@ -81,8 +82,13 @@ class HomeController extends Controller
         return view('layouts.app', $data);
     }
 
-    public function dashboard()
+    public function dashboard(Request $request)
     {
-        return view('pages.dashboard');
+        return view('pages.dashboard', [
+            'ver_suscripcion_erp' => UsuarioEmpresa::where('id_usuario', $request->user()->id)
+                ->where('id_empresa', $request->user()->id_empresa)
+                ->whereIn('id_rol', SuscripcionErpController::ROLES)
+                ->exists(),
+        ]);
     }
 }

@@ -22,6 +22,7 @@ function notificacionesInit() {
     initTablesEco();
     initCombosEco();
 
+    cargarSaldoEco();
     $('.water').hide();
 }
 
@@ -142,6 +143,84 @@ function clearFilesInputNotificaciones() {
 function actualizarEstadopondNotificaciones() {
     const algunArchivoCargando = pondNotificaciones.getFiles().some(file => file.status === 5);
     $("#sendEmailRedactado").prop("disabled", !algunArchivoCargando);
+}
+
+// Envíos disponibles en Eco. Si Eco no responde, la pantalla sigue funcionando sin las tarjetas.
+function cargarSaldoEco() {
+    if (!tokenEcoNotificaciones) return;
+
+    $.ajax({
+        url: base_url_eco + 'saldo',
+        method: 'GET',
+        headers: {
+            "Authorization": tokenEcoNotificaciones,
+            "Accept": "application/json"
+        },
+        dataType: 'json',
+    }).done((res) => {
+        if (!res.success) return;
+        $('#saldo-eco').html(
+            tarjetaSaldoEco('WhatsApp', 'fab fa-whatsapp text-success', res.data.whatsapp) +
+            tarjetaSaldoEco('Correos', 'fas fa-envelope text-warning', res.data.email)
+        );
+    }).fail(() => {
+        $('#saldo-eco').empty();
+    });
+}
+
+function tarjetaSaldoEco(titulo, icono, saldo) {
+    const numero = (n) => Number(n || 0).toLocaleString('es-CO');
+    const enviadosMes = saldo.usados_mes + saldo.excedidos_mes;
+    let principal = '';
+    let detalle = '';
+    let aviso = '';
+
+    if (saldo.credencial_propia) {
+        principal = 'Cuenta propia';
+        detalle = 'Envías con tu propio proveedor: no gasta saldo.';
+    } else if (saldo.sin_limite) {
+        principal = `${numero(enviadosMes)} <span class="text-sm font-weight-normal">enviados este mes</span>`;
+        detalle = 'Sin límite por ahora.';
+        if (saldo.saldo_comprado > 0) detalle += ` Comprados: ${numero(saldo.saldo_comprado)}.`;
+    } else {
+        const gratis = saldo.gratis_por_mes;
+        const usados = Math.min(saldo.usados_mes, gratis);
+        const porcentaje = gratis > 0 ? Math.round(usados * 100 / gratis) : 100;
+        const agotado = saldo.disponibles <= 0;
+        const pocos = !agotado && saldo.disponibles <= Math.ceil(gratis * 0.1);
+        const color = agotado ? 'danger' : (pocos ? 'warning' : 'success');
+
+        principal = `<span class="text-${color}">${numero(saldo.disponibles)}</span> <span class="text-sm font-weight-normal">disponibles</span>`;
+        detalle = `Gratis usados este mes: ${numero(usados)} de ${numero(gratis)} · Comprados: ${numero(saldo.saldo_comprado)}
+            <div class="progress mt-2" style="height: 5px;">
+                <div class="progress-bar bg-${color}" role="progressbar" style="width: ${porcentaje}%; height: 5px;" aria-valuenow="${porcentaje}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>`;
+
+        if (agotado && saldo.bloquea_sin_saldo) {
+            aviso = 'Se acabaron tus envíos. Los mensajes nuevos no saldrán hasta que tengas saldo.';
+        } else if (agotado) {
+            aviso = `Se acabaron tus envíos. Por ahora los mensajes siguen saliendo (${numero(saldo.excedidos_mes)} sin saldo este mes).`;
+        } else if (pocos) {
+            aviso = 'Te quedan pocos envíos.';
+        }
+    }
+
+    return `
+        <div class="col-12 col-md-6 mb-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body p-3">
+                    <div class="d-flex align-items-center">
+                        <i class="${icono} me-3" aria-hidden="true" style="font-size: 1.8rem;"></i>
+                        <div class="w-100">
+                            <p class="text-xs mb-0 font-weight-bold">${titulo}</p>
+                            <h5 class="mb-0 font-weight-bolder">${principal}</h5>
+                            <div class="text-xs text-secondary">${detalle}</div>
+                            ${aviso ? `<p class="text-xs text-danger font-weight-bold mb-0 mt-2">${aviso}</p>` : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
 }
 
 function initFechasEco() {
@@ -812,6 +891,7 @@ $(document).on('click', '#sendEmailRedactado', function () {
             $("#notificacionesEmailRedactarModal").modal('hide');
             
             email_eco_table.ajax.reload();
+            cargarSaldoEco();
             agregarToast('exito', 'Envio exitoso', 'Correo enviado con exito!', true);
         }
     }).fail((err) => {
@@ -858,6 +938,7 @@ $(document).on('click', '#sendWhatsappRedactado', function () {
             $("#notificacionesEmailRedactarModal").modal('hide');
             
             whatsapp_eco_table.ajax.reload();
+            cargarSaldoEco();
             agregarToast('exito', 'Envio exitoso', 'Whatsapp enviado con exito!', true);
         }
     }).fail((err) => {
@@ -959,9 +1040,11 @@ $('#whatsapp_mensaje').on('keyup', function(){
 });
 
 channelEmailGeneral.bind('notificaciones', function(data) {
+    cargarSaldoEco();
     if (data.tipo == 'exito') {
         let mensaje = `Total de facturas enviadas: ${data.total_envios}`;
         agregarToast('exito', 'Email enviados', mensaje, true);
+        if (data.message) agregarToast('error', 'Envíos sin salir', data.message);
     } else {
         const errorMessage = data.message || 'Fallo al enviar emails';
         agregarToast('error', 'Error emails', errorMessage, true);
