@@ -27,4 +27,11 @@ class RegisterEco extends AbstractEcoSender
     {
         return $this->parameters;
     }
+
+    protected function buildHeaders(): array
+    {
+        return parent::buildHeaders() + [
+            'X-Eco-Registro' => (string) config('services.eco.registro_clave'),
+        ];
+    }
 }

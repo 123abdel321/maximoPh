@@ -37,7 +37,7 @@ class PlacetoPayNotificationController extends Controller
     {
         try {
             $data = $request->all();
-
+            
             Log::info('Notificación PlacetoPay recibida', ['payload' => $data]);
             // Validar estructura mínima
             if (!isset($data['status'], $data['status']['status'], $data['requestId'], $data['reference'])) {
@@ -125,7 +125,9 @@ class PlacetoPayNotificationController extends Controller
                     $statusNew = (object) $response->response->status;
                     switch ($statusNew->status) {
                         case 'APPROVED':
-                            $recibo->update(['estado' => 1, 'observacion' => $statusNew->message]);
+                            $recibo->observacion = $statusNew->message;
+                            $recibo->estado = 1;
+                            $recibo->save();
                             $this->registrarMovimientoContable($recibo);
                             break;
                         case 'PENDING':
@@ -242,9 +244,15 @@ class PlacetoPayNotificationController extends Controller
                         $cuentaGasto = PlanCuentas::find($conceptoDescuento->id_cuenta_gasto);
                         $conceptoAux = $recibo->observacion ? $recibo->observacion : 'PAGO DESDE PASARELA';
                         if ($cuentaGasto) {
-                            $this->agregarMovimiento($documentoGeneral, $cuentaGasto, $recibo->id_nit,
+                            $this->agregarMovimiento(
+                                $documentoGeneral,
+                                $cuentaGasto,
+                                $recibo->id_nit,
                                 'PRONTO PAGO ' . $conceptoDescuento->porcentaje_pronto_pago . '% BASE ' . number_format($facturaDescuento->subtotal) . ' ' . $conceptoAux,
-                                $extracto->documento_referencia, $valorDescuento, $cuentaGasto->naturaleza_egresos);
+                                $extracto->documento_referencia,
+                                $valorDescuento,
+                                PlanCuentas::DEBITO
+                            );
                         }
                         // No se resta aún del totalDescuentoDisponible porque eso se hace después
                     }
@@ -262,9 +270,15 @@ class PlacetoPayNotificationController extends Controller
 
                 $cuentaPago = PlanCuentas::find($extracto->id_cuenta);
                 if ($cuentaPago) {
-                    $this->agregarMovimiento($documentoGeneral, $cuentaPago, $recibo->id_nit,
+                    $this->agregarMovimiento(
+                        $documentoGeneral,
+                        $cuentaPago,
+                        $recibo->id_nit,
                         'CRUCE PRONTO PAGO ' . ($extracto->concepto ?? ''),
-                        $extracto->documento_referencia, $valorDescuento, $cuentaPago->naturaleza_ingresos);
+                        $extracto->documento_referencia,
+                        $valorDescuento,
+                        PlanCuentas::DEBITO
+                    );
                 }
                 $extracto->saldo -= $valorDescuento;
             }
@@ -287,10 +301,15 @@ class PlacetoPayNotificationController extends Controller
                 'updated_by' => $this->user_id
             ]);
 
-            $concepto = 'PAGO DESDE PASARELA';
-            $this->agregarMovimiento($documentoGeneral, $this->formaPago->cuenta, $recibo->id_nit,
-                $concepto,
-                date('Ymd', strtotime($recibo->fecha_manual)), $recibo->total_abono, $this->formaPago->cuenta->naturaleza_ventas);
+            $this->agregarMovimiento(
+                $documentoGeneral,
+                $this->formaPago->cuenta,
+                $recibo->id_nit,
+                'PAGO DESDE PASARELA',
+                date('Ymd', strtotime($recibo->fecha_manual)),
+                $recibo->total_abono,
+                $this->formaPago->cuenta->naturaleza_ventas
+            );
 
             $this->updateConsecutivo($recibo->id_comprobante, $consecutivo);
     
@@ -524,7 +543,9 @@ class PlacetoPayNotificationController extends Controller
     private function crearAnticipo($recibo, Documento $documentoGeneral, $monto)
     {
         $cuentaAnticipo = PlanCuentas::find($this->id_cuenta_anticipos);
-        if (!$cuentaAnticipo) return;
+        if (!$cuentaAnticipo) {
+            return;
+        }
 
         $concepto = $recibo->observacion ? 'ANTICIPO - ' . $recibo->observacion : 'ANTICIPO CARGADO DESDE PASARELA';
 
@@ -546,9 +567,15 @@ class PlacetoPayNotificationController extends Controller
         ]);
 
         
-        $this->agregarMovimiento($documentoGeneral, $cuentaAnticipo, $recibo->id_nit,
+        $this->agregarMovimiento(
+            $documentoGeneral,
+            $cuentaAnticipo,
+            $recibo->id_nit,
             $concepto,
-            date('Ymd', strtotime($recibo->fecha_manual)), $monto, $cuentaAnticipo->naturaleza_ingresos);
+            date('Ymd', strtotime($recibo->fecha_manual)),
+            $monto,
+            $cuentaAnticipo->naturaleza_ingresos
+        );
     }
 
     private function agregarMovimiento(Documento $documentoGeneral, $cuenta, $id_nit, $concepto, $documentoReferencia, $monto, $naturaleza)

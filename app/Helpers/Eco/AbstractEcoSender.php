@@ -3,10 +3,6 @@
 namespace App\Helpers\Eco;
 
 use Illuminate\Support\Facades\Http;
-//MODELS
-use App\Models\Sistema\Entorno;
-use App\Models\Empresa\Empresa;
-
 
 abstract class AbstractEcoSender
 {
@@ -67,7 +63,6 @@ abstract class AbstractEcoSender
             'X-Requested-With' => 'XMLHttpRequest'
         ];
 
-        // 🟢 LÓGICA CLAVE: Añadir el token Bearer solo si está presente
         if ($this->token) {
             $headers['Authorization'] = 'Bearer ' . $this->token;
         }
