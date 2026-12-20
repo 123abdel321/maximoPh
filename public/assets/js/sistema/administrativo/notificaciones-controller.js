@@ -17,6 +17,9 @@ var limpiarInputFileNotificaciones = false;
 var channelEmailGeneral = pusher.subscribe('facturacion-email-'+localStorage.getItem("notificacion_code"));
 
 function notificacionesInit() {
+    quillEditorNotify = null; // el de una apertura anterior ya no está en pantalla
+    uploadedFilesNotify = [];
+    $('#contenedor_archivos').hide();
     initFilesPEco();
     initFechasEco();
     initTablesEco();
@@ -855,11 +858,11 @@ function obtenerContenidoCorreo() {
     return '';
 }
 
-$("#email-tab").on('click', function(){
+$(document).on('click', '#containner-notificaciones #email-tab', function(){
     email_eco_table.columns.adjust().draw();
 });
 
-$("#whatsapp-tab").on('click', function(){
+$(document).on('click', '#containner-notificaciones #whatsapp-tab', function(){
     whatsapp_eco_table.columns.adjust().draw();
 });
 
@@ -957,37 +960,37 @@ $(document).on('click', '#sendWhatsappRedactado', function () {
     });
 });
 
-$("#estado_eco_email").on('change', function(){
+$(document).on('change', '#containner-notificaciones #estado_eco_email', function(){
     email_eco_table.ajax.reload();
 });
 
-$("#id_nit_eco_email").on('change', function(){
+$(document).on('change', '#containner-notificaciones #id_nit_eco_email', function(){
     const data = $(this).select2('data')[0];
     emailFilterCorreos = data ? data.email : null;
     email_eco_table.ajax.reload();
 });
 
-$("#fecha_desde_eco_email").on('change', function(){
+$(document).on('change', '#containner-notificaciones #fecha_desde_eco_email', function(){
     email_eco_table.ajax.reload();
 });
 
-$("#fecha_hasta_eco_email").on('change', function(){
+$(document).on('change', '#containner-notificaciones #fecha_hasta_eco_email', function(){
     email_eco_table.ajax.reload();
 });
 
-$("#estado_eco_whatsapp").on('change', function(){
+$(document).on('change', '#containner-notificaciones #estado_eco_whatsapp', function(){
     whatsapp_eco_table.ajax.reload();
 });
 
-$("#id_nit_eco_whatsapp").on('change', function(){
+$(document).on('change', '#containner-notificaciones #id_nit_eco_whatsapp', function(){
     whatsapp_eco_table.ajax.reload();
 });
 
-$("#fecha_desde_eco_whatsapp").on('change', function(){
+$(document).on('change', '#containner-notificaciones #fecha_desde_eco_whatsapp', function(){
     whatsapp_eco_table.ajax.reload();
 });
 
-$("#fecha_hasta_eco_whatsapp").on('change', function(){
+$(document).on('change', '#containner-notificaciones #fecha_hasta_eco_whatsapp', function(){
     whatsapp_eco_table.ajax.reload();
 });
 
@@ -1027,10 +1030,7 @@ $(document).on('click', '#redactarWhatsapp', function () {
     $("#notificacionesEmailRedactarModal").modal('show');
 });
 
-// ocultar archivos al inicio
-$('#contenedor_archivos').hide();
-
-$('#tipo_envio_whatsapp').on('change', function(){
+$(document).on('change', '#containner-notificaciones #tipo_envio_whatsapp', function(){
     if($(this).val() === 'general_media'){
         $('#contenedor_archivos').show();
     }else{
@@ -1040,7 +1040,7 @@ $('#tipo_envio_whatsapp').on('change', function(){
 
 
 // contador caracteres whatsapp
-$('#whatsapp_mensaje').on('keyup', function(){
+$(document).on('keyup', '#containner-notificaciones #whatsapp_mensaje', function(){
     let length = $(this).val().length;
     $('#contador_whatsapp').text(length + ' caracteres');
 });

@@ -211,7 +211,7 @@ $(document).on('change', '#file_rut_empresa', function () {
     };
 });
 
-$("#form-empresa-create").submit(function(e) {
+$(document).on('submit', '#containner-instalacionempresa #form-empresa-create', function(e) {
     e.preventDefault();
 
     var form = document.querySelector('#form-empresa-create');
@@ -247,7 +247,7 @@ $("#form-empresa-create").submit(function(e) {
     };
 });
 
-$("#form-empresa-update").submit(function(e) {
+$(document).on('submit', '#containner-instalacionempresa #form-empresa-update', function(e) {
     e.preventDefault();
 
     var form = document.querySelector('#form-empresa-update');
@@ -283,7 +283,7 @@ $("#form-empresa-update").submit(function(e) {
     };
 });
 
-$("input[data-type='currency']").on({
+$(document).on({
     keyup: function(event) {
         if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
             formatCurrency($(this));
@@ -292,7 +292,7 @@ $("input[data-type='currency']").on({
     blur: function() {
         formatCurrency($(this), "blur");
     }
-});
+}, "#containner-instalacionempresa input[data-type='currency']");
 
 function clearFormularioEmpresa() {
     $("#razon_social_empresa_nueva").val("");

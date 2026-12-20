@@ -18,6 +18,8 @@ var diaTurno = [
 
 function turnosInit() {
 
+    initImagenesTurnos();
+    initCombosTurnos();
     initFilePondTurnos();
     initCalendarTurnos();
     initTablesTurnos();
@@ -382,19 +384,21 @@ function applyPerfectScrollbar() {
     if ($(".fc-scroller").length >= 3) new PerfectScrollbar($(".fc-scroller")[2]);
 }
 
-$('.input-images-turno').imageUploader({
-    imagesInputName: 'photos',
-    preloadedInputName: 'old',
-    // maxSize: 2 * 1024 * 1024,
-    maxFiles: 10
-});
+function initImagenesTurnos() {
+    $('.input-images-turno').imageUploader({
+        imagesInputName: 'photos',
+        preloadedInputName: 'old',
+        // maxSize: 2 * 1024 * 1024,
+        maxFiles: 10
+    });
 
-$('.input-images-turno-evento').imageUploader({
-    imagesInputName: 'photos',
-    preloadedInputName: 'old',
-    // maxSize: 2 * 1024 * 1024,
-    maxFiles: 10
-});
+    $('.input-images-turno-evento').imageUploader({
+        imagesInputName: 'photos',
+        preloadedInputName: 'old',
+        // maxSize: 2 * 1024 * 1024,
+        maxFiles: 10
+    });
+}
 
 $(document).on('click', '#createTurno', function () {
     clearFormTurno();
@@ -472,7 +476,7 @@ $(document).on('click', '#volverTurnos', function () {
     $('#calendar_turnos').show();
 });
 
-$("#multiple_tarea_turno").on('change', function(event) {
+$(document).on('change', '#containner-turnos #multiple_tarea_turno', function(event) {
     if ($("input[type='checkbox']#multiple_tarea_turno").is(':checked')) {
         $("#input_dias_turno").show();
     } else {
@@ -521,211 +525,212 @@ function clearFormTurno () {
     marcarDiasTurnos();
 }
 
-$comboUsuarioTurno = $('#id_usuario_turno').select2({
-    theme: 'bootstrap-5',
-    dropdownParent: $('#turnoFormModal'),
-    delay: 250,
-    placeholder: "Seleccione un usuario",
-    language: {
-        noResults: function() {
-            return "No hay resultado";        
-        },
-        searching: function() {
-            return "Buscando..";
-        },
-        inputTooShort: function () {
-            return "Por favor introduce 1 o más caracteres";
-        }
-    },
-    ajax: {
-        url: base_url + 'usuarios/combo',
-        headers: headers,
-        dataType: 'json',
-        data: function (params) {
-            var query = {
-                search: params.term
+function initCombosTurnos() {
+    $comboUsuarioTurno = $('#id_usuario_turno').select2({
+        theme: 'bootstrap-5',
+        dropdownParent: $('#turnoFormModal'),
+        delay: 250,
+        placeholder: "Seleccione un usuario",
+        language: {
+            noResults: function() {
+                return "No hay resultado";        
+            },
+            searching: function() {
+                return "Buscando..";
+            },
+            inputTooShort: function () {
+                return "Por favor introduce 1 o más caracteres";
             }
-            return query;
         },
-        processResults: function (data) {
-            return {
-                results: data.data
-            };
-        }
-    }
-});
-
-$('#id_usuario_filter_turno_table').select2({
-    theme: 'bootstrap-5',
-    delay: 250,
-    placeholder: "Seleccione un usuario",
-    allowClear: true,
-    language: {
-        noResults: function() {
-            return "No hay resultado";        
-        },
-        searching: function() {
-            return "Buscando..";
-        },
-        inputTooShort: function () {
-            return "Por favor introduce 1 o más caracteres";
-        }
-    },
-    ajax: {
-        url: base_url + 'usuarios/combo',
-        headers: headers,
-        dataType: 'json',
-        data: function (params) {
-            var query = {
-                search: params.term
+        ajax: {
+            url: base_url + 'usuarios/combo',
+            headers: headers,
+            dataType: 'json',
+            data: function (params) {
+                var query = {
+                    search: params.term
+                }
+                return query;
+            },
+            processResults: function (data) {
+                return {
+                    results: data.data
+                };
             }
-            return query;
-        },
-        processResults: function (data) {
-            return {
-                results: data.data
-            };
         }
-    }
-});
+    });
 
-$comboTurnoUsuarioFilter = $('#id_usuario_filter_turno').select2({
-    theme: 'bootstrap-5',
-    delay: 250,
-    placeholder: "Seleccione un usuario",
-    allowClear: true,
-    language: {
-        noResults: function() {
-            return "No hay resultado";        
-        },
-        searching: function() {
-            return "Buscando..";
-        },
-        inputTooShort: function () {
-            return "Por favor introduce 1 o más caracteres";
-        }
-    },
-    ajax: {
-        url: base_url + 'usuarios/combo',
-        headers: headers,
-        dataType: 'json',
-        data: function (params) {
-            var query = {
-                search: params.term
+    $('#id_usuario_filter_turno_table').select2({
+        theme: 'bootstrap-5',
+        delay: 250,
+        placeholder: "Seleccione un usuario",
+        allowClear: true,
+        language: {
+            noResults: function() {
+                return "No hay resultado";        
+            },
+            searching: function() {
+                return "Buscando..";
+            },
+            inputTooShort: function () {
+                return "Por favor introduce 1 o más caracteres";
             }
-            return query;
         },
-        processResults: function (data) {
-            return {
-                results: data.data
-            };
-        }
-    }
-});
-
-$comboTurno  = $('#id_proyecto_turno').select2({
-    theme: 'bootstrap-5',
-    dropdownParent: $('#turnoFormModal'),
-    delay: 250,
-    placeholder: "Seleccione un proyecto",
-    allowClear: true,
-    language: {
-        noResults: function() {
-            return "No hay resultado";        
-        },
-        searching: function() {
-            return "Buscando..";
-        },
-        inputTooShort: function () {
-            return "Por favor introduce 1 o más caracteres";
-        }
-    },
-    ajax: {
-        url: base_url + 'proyectos-combo',
-        headers: headers,
-        dataType: 'json',
-        data: function (params) {
-            var query = {
-                search: params.term
+        ajax: {
+            url: base_url + 'usuarios/combo',
+            headers: headers,
+            dataType: 'json',
+            data: function (params) {
+                var query = {
+                    search: params.term
+                }
+                return query;
+            },
+            processResults: function (data) {
+                return {
+                    results: data.data
+                };
             }
-            return query;
-        },
-        processResults: function (data) {
-            return {
-                results: data.data
-            };
         }
-    }
-});
+    });
 
-
-$('#id_proyecto_filter_turno').select2({
-    theme: 'bootstrap-5',
-    delay: 250,
-    placeholder: "Seleccione un proyecto",
-    allowClear: true,
-    language: {
-        noResults: function() {
-            return "No hay resultado";        
-        },
-        searching: function() {
-            return "Buscando..";
-        },
-        inputTooShort: function () {
-            return "Por favor introduce 1 o más caracteres";
-        }
-    },
-    ajax: {
-        url: base_url + 'proyectos-combo',
-        headers: headers,
-        dataType: 'json',
-        data: function (params) {
-            var query = {
-                search: params.term
+    $comboTurnoUsuarioFilter = $('#id_usuario_filter_turno').select2({
+        theme: 'bootstrap-5',
+        delay: 250,
+        placeholder: "Seleccione un usuario",
+        allowClear: true,
+        language: {
+            noResults: function() {
+                return "No hay resultado";        
+            },
+            searching: function() {
+                return "Buscando..";
+            },
+            inputTooShort: function () {
+                return "Por favor introduce 1 o más caracteres";
             }
-            return query;
         },
-        processResults: function (data) {
-            return {
-                results: data.data
-            };
-        }
-    }
-});
-
-$('#id_proyecto_filter_turno_table').select2({
-    theme: 'bootstrap-5',
-    delay: 250,
-    placeholder: "Seleccione un proyecto",
-    allowClear: true,
-    language: {
-        noResults: function() {
-            return "No hay resultado";        
-        },
-        searching: function() {
-            return "Buscando..";
-        },
-        inputTooShort: function () {
-            return "Por favor introduce 1 o más caracteres";
-        }
-    },
-    ajax: {
-        url: base_url + 'proyectos-combo',
-        headers: headers,
-        dataType: 'json',
-        data: function (params) {
-            var query = {
-                search: params.term
+        ajax: {
+            url: base_url + 'usuarios/combo',
+            headers: headers,
+            dataType: 'json',
+            data: function (params) {
+                var query = {
+                    search: params.term
+                }
+                return query;
+            },
+            processResults: function (data) {
+                return {
+                    results: data.data
+                };
             }
-            return query;
-        },
-        processResults: function (data) {
-            return {
-                results: data.data
-            };
         }
-    }
-});
+    });
+
+    $comboTurno  = $('#id_proyecto_turno').select2({
+        theme: 'bootstrap-5',
+        dropdownParent: $('#turnoFormModal'),
+        delay: 250,
+        placeholder: "Seleccione un proyecto",
+        allowClear: true,
+        language: {
+            noResults: function() {
+                return "No hay resultado";        
+            },
+            searching: function() {
+                return "Buscando..";
+            },
+            inputTooShort: function () {
+                return "Por favor introduce 1 o más caracteres";
+            }
+        },
+        ajax: {
+            url: base_url + 'proyectos-combo',
+            headers: headers,
+            dataType: 'json',
+            data: function (params) {
+                var query = {
+                    search: params.term
+                }
+                return query;
+            },
+            processResults: function (data) {
+                return {
+                    results: data.data
+                };
+            }
+        }
+    });
+
+    $('#id_proyecto_filter_turno').select2({
+        theme: 'bootstrap-5',
+        delay: 250,
+        placeholder: "Seleccione un proyecto",
+        allowClear: true,
+        language: {
+            noResults: function() {
+                return "No hay resultado";        
+            },
+            searching: function() {
+                return "Buscando..";
+            },
+            inputTooShort: function () {
+                return "Por favor introduce 1 o más caracteres";
+            }
+        },
+        ajax: {
+            url: base_url + 'proyectos-combo',
+            headers: headers,
+            dataType: 'json',
+            data: function (params) {
+                var query = {
+                    search: params.term
+                }
+                return query;
+            },
+            processResults: function (data) {
+                return {
+                    results: data.data
+                };
+            }
+        }
+    });
+
+    $('#id_proyecto_filter_turno_table').select2({
+        theme: 'bootstrap-5',
+        delay: 250,
+        placeholder: "Seleccione un proyecto",
+        allowClear: true,
+        language: {
+            noResults: function() {
+                return "No hay resultado";        
+            },
+            searching: function() {
+                return "Buscando..";
+            },
+            inputTooShort: function () {
+                return "Por favor introduce 1 o más caracteres";
+            }
+        },
+        ajax: {
+            url: base_url + 'proyectos-combo',
+            headers: headers,
+            dataType: 'json',
+            data: function (params) {
+                var query = {
+                    search: params.term
+                }
+                return query;
+            },
+            processResults: function (data) {
+                return {
+                    results: data.data
+                };
+            }
+        }
+    });
+}
 
 $(document).on('click', '#saveTurno', function () {
     var form = document.querySelector('#form-turno');
@@ -788,7 +793,7 @@ $(document).on('click', '#saveTurno', function () {
     });
 });
 
-$("#form-turno-evento").submit(function(e) {
+$(document).on('submit', '#containner-turnos #form-turno-evento', function(e) {
     e.preventDefault();
 
     var form = document.querySelector('#form-turno-evento');
@@ -998,11 +1003,11 @@ function recorrerFechas(fechaInicio, fechaFin) {
     }
 }
 
-$("#fecha_inicio_turno").on('change', function(event) {
+$(document).on('change', '#containner-turnos #fecha_inicio_turno', function(event) {
     marcarDiasTurnos();
 });
 
-$("#fecha_fin_turno").on('change', function(event) {
+$(document).on('change', '#containner-turnos #fecha_fin_turno', function(event) {
     marcarDiasTurnos();
 });
 
@@ -1028,6 +1033,4 @@ function marcarDiasTurnos() {
     }
 }
 
-$('.form-control').keyup(function() {
-    $(this).val($(this).val().toUpperCase());
-});
+mayusculasEnVista('turnos');

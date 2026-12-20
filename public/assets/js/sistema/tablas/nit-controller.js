@@ -335,14 +335,14 @@ function nitInit() {
 //     });
 // });
 
-$('.only-numbers').keypress(function (e) {
+$(document).on('keypress', '#containner-nit .only-numbers', function (e) {
     var txt = String.fromCharCode(e.which);
     if (!txt.match(/[0-9&. ]/)) {
         return false;
     }
 });
   
-$('.only-numbers').bind('paste', function() {
+$(document).on('paste', '#containner-nit .only-numbers', function() {
     setTimeout(function() { 
         var value = $(this).val();
         var updated = value.replace(/[^0-9&. ]/g, '');
@@ -350,14 +350,14 @@ $('.only-numbers').bind('paste', function() {
     });
 });
 
-$('.only-text').keypress(function (e) {
+$(document).on('keypress', '#containner-nit .only-text', function (e) {
     var txt = String.fromCharCode(e.which);
     if (!txt.match(/[^ ]/)) {
         return false;
     }
 });
   
-$('.only-text').bind('paste', function() {
+$(document).on('paste', '#containner-nit .only-text', function() {
     setTimeout(function() { 
         var value = $(this).val();
         var updated = value.replace(/[^ ]/g, '');
@@ -365,9 +365,7 @@ $('.only-text').bind('paste', function() {
     });
 });
 
-$('.form-control').keyup(function() {
-    $(this).val($(this).val().toUpperCase());
-});
+mayusculasEnVista('nit');
 
 function readURL(input) {
     if (input.files && input.files[0]) {
@@ -393,7 +391,7 @@ $(document).on('click', '#createNits', function () {
     $("#nitFormModal").modal('show');
 });
 
-$("#id_tipo_documento").on('change', function(e) {
+$(document).on('change', '#containner-nit #id_tipo_documento', function(e) {
     hideFormNits();
 });
 

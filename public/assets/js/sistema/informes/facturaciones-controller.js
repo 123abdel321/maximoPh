@@ -323,7 +323,7 @@ function facturacionesInit() {
     });
 }
 
-$("#imprimirMultipleFacturacion").on('click', function(event) {
+$(document).on('click', '#containner-facturaciones #imprimirMultipleFacturacion', function(event) {
     
     Swal.fire({
         title: 'Imprimir facturas?',
@@ -365,7 +365,7 @@ $("#imprimirMultipleFacturacion").on('click', function(event) {
     });
 });
 
-$("#enviarEmailFacturas").on('click', function(event) {
+$(document).on('click', '#containner-facturaciones #enviarEmailFacturas', function(event) {
     
     let data = {
         factura_fisica: $("input[type='checkbox']#nit_fisica_facturaciones").is(':checked') ? '1' : '',
@@ -408,7 +408,7 @@ $("#enviarEmailFacturas").on('click', function(event) {
     });
 });
 
-$("#enviarWhatsappFacturas").on('click', function(event) {
+$(document).on('click', '#containner-facturaciones #enviarWhatsappFacturas', function(event) {
     
     let data = {
         factura_fisica: $("input[type='checkbox']#nit_fisica_facturaciones").is(':checked') ? '1' : '',

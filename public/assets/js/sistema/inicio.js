@@ -10,7 +10,7 @@
     const menus = new Map();
     document.querySelectorAll('#sidenav-collapse-main [data-view]').forEach((a) => {
         const { view, nombre, icon, grupo } = a.dataset;
-        if (!menus.has(view) && moduloRoute[view]) menus.set(view, { view, nombre, icon, grupo, texto: limpiar(nombre + ' ' + grupo) });
+        if (!menus.has(view) && modulos[view]) menus.set(view, { view, nombre, icon, grupo, texto: limpiar(nombre + ' ' + grupo) });
     });
 
     function limpiar(t) {

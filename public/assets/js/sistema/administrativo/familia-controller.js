@@ -28,6 +28,12 @@ var semanaFamilia = [
 ];
 
 function familiaInit() {
+    $('.input-images-familia').imageUploader({
+        imagesInputName: 'photos',
+        preloadedInputName: 'old',
+        maxFiles: 10
+    });
+
 
     familia_table = $('#familiaTable').DataTable({
         pageLength: 15,
@@ -575,7 +581,7 @@ function clearFormFamilia() {
     });
 }
 
-$('#id_nit_familia').on('change', function(e) {
+$(document).on('change', '#containner-familia #id_nit_familia', function(e) {
     var selectedValue = $(this).val();
     if (selectedValue) $('#id_inmueble_familia').prop('disabled', false);
     else $('#id_inmueble_familia').prop('disabled', true);
@@ -630,13 +636,6 @@ function changeTipoFamilia(tipoFamilia) {
     }
 }
 
-var dataImagenes = $('.input-images-familia').imageUploader({
-    imagesInputName: 'photos',
-    preloadedInputName: 'old',
-    // maxSize: 2 * 1024 * 1024,
-    maxFiles: 10
-});
-
 $(document).on('change', '#tipo_vehiculo_familia', function () {
     var tipoVehiculo = $("#tipo_vehiculo_familia").val();
 
@@ -661,13 +660,11 @@ $(document).on('change', '#id_nit_familia_filter', function () {
     familia_table.ajax.reload();
 });
 
-$("#searchInputFamilia").on("input", function () {
+$(document).on("input", '#containner-familia #searchInputFamilia', function () {
     clearTimeout(searchTimeoutFamilia);
     searchTimeoutFamilia = setTimeout(function () {
         familia_table.ajax.reload();
     }, 300);
 });
 
-$('.form-control').keyup(function() {
-    $(this).val($(this).val().toUpperCase());
-});
+mayusculasEnVista('familia');

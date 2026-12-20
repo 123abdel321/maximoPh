@@ -802,7 +802,7 @@ $(document).on('click', '#updateEntorno', function () {
     });
 });
 
-$("input[data-type='currency']").on({
+$(document).on({
     keyup: function(event) {
         if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
             formatCurrency($(this));
@@ -811,4 +811,4 @@ $("input[data-type='currency']").on({
     blur: function() {
         formatCurrency($(this), "blur");
     }
-});
+}, "#containner-entorno input[data-type='currency']");

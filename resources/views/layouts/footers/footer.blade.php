@@ -15,7 +15,7 @@
 
 <div class="footer-navigation">
      <ul class="nav nav-tabs navbuttons" id="footer-navigation">
-        <li class="nav-item">
+        <li class="nav-item" id="lista_view_dashboard">
             <div class="nav-link col active seleccionar-view" id="tab-dashboard">
                 <i class="fas fa-home"></i>&nbsp;
                 Inicio&nbsp;

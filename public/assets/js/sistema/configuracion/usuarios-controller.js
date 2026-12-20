@@ -612,21 +612,21 @@ function cargarTablasUsuarios() {
 }
 
 function cargarChangesUsuarios() {
-    $(document).on('change', '#rol_usuario', function () {
+    $(document).off('change.vista', '#rol_usuario').on('change.vista', '#rol_usuario', function () {
         var id_rol = $('#rol_usuario').val();
         if (id_rol == 1) $("#div-id_nit_usuario").hide();
         else $("#div-id_nit_usuario").show();
     });
 
-    $(document).on('change', '#id_rol_usuario_filter', function () {
+    $(document).off('change.vista', '#id_rol_usuario_filter').on('change.vista', '#id_rol_usuario_filter', function () {
         usuarios_table.ajax.reload();
     });
 
-    $(document).on('change', '#id_nit_usuario_filter', function () {
+    $(document).off('change.vista', '#id_nit_usuario_filter').on('change.vista', '#id_nit_usuario_filter', function () {
         usuarios_table.ajax.reload();
     });
 
-    $(document).on('change', '#id_nit_usuario', function () {
+    $(document).off('change.vista', '#id_nit_usuario').on('change.vista', '#id_nit_usuario', function () {
         var data = $('#id_nit_usuario').select2('data');
         
         if (data.length == 0) return;
@@ -673,7 +673,7 @@ syncUsuarios.bind('notificaciones', function(data) {
     agregarToast('exito', 'Sincronización exitosa', mensaje, false);
 });
 
-$("#searchInputUsuarios").on("input", function (e) {
+$(document).on("input", '#containner-usuarios #searchInputUsuarios', function (e) {
     usuarios_table.context[0].jqXHR.abort();
     $('#usuariosTable').DataTable().search($("#searchInputUsuarios").val()).draw();
 });

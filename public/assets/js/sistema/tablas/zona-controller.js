@@ -300,6 +300,4 @@ function clearFormZona(){
     $comboCecosZona.val('').trigger('change');
 }
 
-$('.form-control').keyup(function() {
-    $(this).val($(this).val().toUpperCase());
-});
+mayusculasEnVista('zona');

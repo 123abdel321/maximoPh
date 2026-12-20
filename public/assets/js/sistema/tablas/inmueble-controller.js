@@ -602,17 +602,17 @@ function inmuebleInit() {
         }
     });
     
-    $(document).on('change', '#id_nit_inmueble_filter', function () {
+    $(document).off('change.vista', '#id_nit_inmueble_filter').on('change.vista', '#id_nit_inmueble_filter', function () {
         inmueble_table.ajax.reload();
         getTotalesInmuebles();
     });
     
-    $(document).on('change', '#id_zona_inmueble_filter', function () {
+    $(document).off('change.vista', '#id_zona_inmueble_filter').on('change.vista', '#id_zona_inmueble_filter', function () {
         inmueble_table.ajax.reload();
         getTotalesInmuebles();
     });
     
-    $(document).on('change', '#id_concepto_facturacion_inmueble_filter', function () {
+    $(document).off('change.vista', '#id_concepto_facturacion_inmueble_filter').on('change.vista', '#id_concepto_facturacion_inmueble_filter', function () {
         inmueble_table.ajax.reload();
         getTotalesInmuebles();
 
@@ -1061,11 +1061,9 @@ function clearFormInmuebleNit(){
     $comboInmuebleNit.val('').trigger('change');
 }
 
-$('.form-control').keyup(function() {
-    $(this).val($(this).val().toUpperCase());
-});
+mayusculasEnVista('inmueble');
 
-$("input[data-type='currency']").on({
+$(document).on({
     keyup: function(event) {
         if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
             formatCurrency($(this));
@@ -1074,7 +1072,7 @@ $("input[data-type='currency']").on({
     blur: function() {
         formatCurrency($(this), "blur");
     }
-});
+}, "#containner-inmueble input[data-type='currency']");
 
 function searchInmuebles (event) {
     if (event.keyCode == 13) {

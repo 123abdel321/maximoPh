@@ -92,39 +92,7 @@ let buttonMostrarLateral = document.getElementById('button-mostrar-lateral');
 let buttonocultarLateral = document.getElementById('button-ocultar-lateral');
 let iconSidenav = document.getElementById('iconSidenav');
 
-var moduloCreado = {
-    'entorno': false,
-    'nit': false,
-    'inmueble': false,
-    'conceptofacturacion': false,
-    'zona': false,
-    'facturacion': false,
-    'recibo': false,
-    'cuotasmultas': false,
-    'estadocuenta': false,
-    'usuarios': false,
-    'pagotransferencia': false,
-    'porteria': false,
-    'instalacionempresa': false,
-    'importrecibos': false,
-    'importcuotas': false,
-    'importinmuebles': false,
-    'pqrsf': false,
-    'perfil': false,
-    'facturaciones': false,
-    'cartera': false,
-    'impuestoiva': false,
-    'estadisticas': false,
-    'proyectos': false,
-    'turnos': false,
-    'roles': false,
-    'familia': false,
-    'novedades': false,
-    'email': false,
-    'notificaciones': false,
-};
-
-var moduloRoute = {
+const modulos = {
     'entorno': 'configuracion',
     'nit': 'tablas',
     'inmueble': 'tablas',
@@ -625,14 +593,6 @@ function openPortafolioERP() {
     });
 }
 
-function openNewItem(id, nombre, icon, open = true) {
-    if($('#containner-'+id).length == 0) {
-        generateView(id, nombre, icon);
-    }
-    seleccionarView(id, nombre);
-    if (open) document.getElementById('sidenav-main-2').click();
-}
-
 function closeAnotherItems(id) {
     let items = document.getElementsByClassName("nav-padre");
     for (let index = 0; index < items.length; index++) {
@@ -655,79 +615,64 @@ function closeMenu() {
     }
 }
 
-function generateView(id, nombre, icon){
-    $('.water').show();
-    $('#contenerdores-views').append('<main class="tab-pane main-content border-radius-lg change-view" style="margin-left: 5px;" id="containner-'+id+'"></main>');
-    $('#footer-navigation').append(generateNewTabButton(id, nombre, icon));
-    $('#containner-'+id).load('/'+id, function() {
+/* ============================================================
+   MÓDULOS: las pestañas están en tab-manager.js
+   ============================================================ */
+const modulosCargados = new Set();
+const modulosCargando = new Map();
 
-        if(!moduloCreado[id]) includeJs(id);
-        else callInitFuntion(id);
+/* Librerías pesadas que solo usan algunos módulos: se traen al abrirlos */
+const librerias = {
+    notificaciones: 'assets/js/sistema/quill.min.js',
+    turnos: 'assets/js/plugins/fullcalendar.min.js',
+};
+const libreriasCargadas = {};
 
-        $('.water').hide();
+function cargarLibreria(archivo) {
+    return libreriasCargadas[archivo] ??= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = archivo;
+        script.onload = resolve;
+        script.onerror = () => {
+            delete libreriasCargadas[archivo];
+            reject(new Error('No se pudo cargar ' + archivo));
+        };
+        document.body.appendChild(script);
     });
 }
 
-function callInitFuntion(id) {
-    var functionInit = id+'Init';
-    window[functionInit]();
+function urlController(id) {
+    return `assets/js/sistema/${modulos[id]}/${id}-controller.js?v=${version_app}`;
 }
 
-function includeJs(id){
-    let scriptEle = document.createElement("script");
-    let urlFile = "assets/js/sistema/"+moduloRoute[id]+"/"+id+"-controller.js?v="+version_app;
-    scriptEle.setAttribute("src", urlFile);
-    scriptEle.onload = function () {
-        callInitFuntion(id);
-    };
-    document.body.appendChild(scriptEle);
-    moduloCreado[id] = true;
+function includeJs(id) {
+    if (modulosCargados.has(id)) return Promise.resolve();
+    if (modulosCargando.has(id)) return modulosCargando.get(id);
+
+    const libreria = librerias[id] ? cargarLibreria(librerias[id]) : Promise.resolve();
+    const promesa = libreria.then(() => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = urlController(id);
+        script.onload = () => {
+            modulosCargados.add(id);
+            modulosCargando.delete(id);
+            resolve();
+        };
+        script.onerror = () => {
+            modulosCargando.delete(id);
+            reject(new Error('No se pudo cargar el controller: ' + id));
+        };
+        document.body.appendChild(script);
+    })).catch((e) => {
+        modulosCargando.delete(id); // para poder intentarlo otra vez
+        throw e;
+    });
+
+    modulosCargando.set(id, promesa);
+    return promesa;
 }
 
-function seleccionarView(id, nombre = 'Inicio'){
-
-    $(".dtfh-floatingparent").remove();
-    $('.change-view').removeClass("active");
-    $('.seleccionar-view').removeClass("active");
-    $('.button-side-nav').removeClass("active");
-    $('#containner-'+id).addClass("active");
-    $('#tab-'+id).addClass("active");
-    $('#sidenav_'+id).addClass("active");
-    
-    $("#titulo-view").text(nombre);
-}
-
-function generateNewTabView(id){
-    var html = '<main class="tab-pane main-content border-radius-lg change-view" style="margin-left: 5px;" id="containner-'+id+'"></main>';
-}
-
-function generateNewTabButton(id, nombre, icon){
-    
-    var html = `
-        <li class="nav-item" id="lista_view_${id}">
-            <div class="nav-link col seleccionar-view" onclick="seleccionarView('${id}', '${nombre}')" id="tab-${id}">
-                <i class="${icon}"></i>&nbsp;
-                ${nombre}&nbsp;&nbsp;
-                <i class="fas fa-times-circle close_item_navigation" id="closetab_${id}" onclick="closeView(this)"></i>&nbsp;
-            </div>
-        </li>
-    `;
-    return html;
-}
-
-function closeView(nameView) {
-    var id = nameView.id.split('_')[1];
-    
-    $("#lista_view_"+id).remove();
-    $("#containner-"+id).empty();
-    $("#containner-"+id).remove();
-
-    setTimeout(() => {
-        seleccionarView('dashboard');
-    }, 10)
-}
-
-$("#tab-dashboard").click(function(event){
+$("#tab-dashboard").click(function () {
     seleccionarView('dashboard');
 });
 

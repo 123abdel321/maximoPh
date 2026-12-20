@@ -45,6 +45,12 @@ let weekGoalkeeper = [
 ];
 
 function porteriaInit() {
+    $('.input-images-porteria').imageUploader({
+        imagesInputName: 'photos',
+        preloadedInputName: 'old',
+        maxFiles: 10
+    });
+
 
     fecha = dateNow.getFullYear()+'-'+("0" + (dateNow.getMonth() + 1)).slice(-2)+'-'+("0" + (dateNow.getDate())).slice(-2);
     $('#fecha_porteria_filter').val(fecha);
@@ -1108,31 +1114,31 @@ function initCombosPorteria() {
 }
 
 function initFilterPorteria() {
-    $(document).on('change', '#tipo_porteria_filter', function () {
+    $(document).off('change.vista', '#tipo_porteria_filter').on('change.vista', '#tipo_porteria_filter', function () {
         porteria_table.ajax.reload();
     });
     
-    $(document).on('change', '#id_nit_porteria_filter', function () {
+    $(document).off('change.vista', '#id_nit_porteria_filter').on('change.vista', '#id_nit_porteria_filter', function () {
         porteria_table.ajax.reload();
     });
     
-    $(document).on('change', '#fecha_porteria_filter', function () {
+    $(document).off('change.vista', '#fecha_porteria_filter').on('change.vista', '#fecha_porteria_filter', function () {
         porteria_table.ajax.reload();
     });
     
-    $(document).on('change', '#tipo_evento_porteria_filter', function () {
+    $(document).off('change.vista', '#tipo_evento_porteria_filter').on('change.vista', '#tipo_evento_porteria_filter', function () {
         porteria_evento_table.ajax.reload();
     });
     
-    $(document).on('change', '#fecha_desde_porteria_evento_filter', function () {
+    $(document).off('change.vista', '#fecha_desde_porteria_evento_filter').on('change.vista', '#fecha_desde_porteria_evento_filter', function () {
         porteria_evento_table.ajax.reload();
     });
 
-    $(document).on('change', '#fecha_hasta_porteria_evento_filter', function () {
+    $(document).off('change.vista', '#fecha_hasta_porteria_evento_filter').on('change.vista', '#fecha_hasta_porteria_evento_filter', function () {
         porteria_evento_table.ajax.reload();
     });
     
-    $(document).on('change', '#inmueble_porteria_evento_filter', function () {
+    $(document).off('change.vista', '#inmueble_porteria_evento_filter').on('change.vista', '#inmueble_porteria_evento_filter', function () {
         porteria_evento_table.ajax.reload();
     });
 }
@@ -1450,13 +1456,6 @@ $(document).on('change', '#tipo_porteria_create', function () {
     hideInputPorteria();
 
     changeTipoPorteria(tipoPorteria);
-});
-
-var dataImagenes = $('.input-images-porteria').imageUploader({
-    imagesInputName: 'photos',
-    preloadedInputName: 'old',
-    // maxSize: 2 * 1024 * 1024,
-    maxFiles: 10
 });
 
 function changeTipoPorteria(tipoPorteria) {
@@ -1835,31 +1834,29 @@ $(document).on('click', '#updatePorteriaEvento', function () {
     });
 });
 
-$('.form-control').keyup(function() {
-    $(this).val($(this).val().toUpperCase());
-});
+mayusculasEnVista('porteria');
 
-$("#searchInputPorteria").on("input", function () {
+$(document).on("input", '#containner-porteria #searchInputPorteria', function () {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(function () {
         porteria_table.ajax.reload();
     }, 300);
 });
 
-$("#searchInputPorteriaEvento").on("input", function () {
+$(document).on("input", '#containner-porteria #searchInputPorteriaEvento', function () {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(function () {
         porteria_evento_table.ajax.reload();
     }, 300);
 });
 
-$('#id_nit_porteria').on('change', function(e) {
+$(document).on('change', '#containner-porteria #id_nit_porteria', function(e) {
     var selectedValue = $(this).val();
     if (selectedValue) $('#id_inmueble_porteria').prop('disabled', false);
     else $('#id_inmueble_porteria').prop('disabled', true);
 });
 
-$('#tipo_evento_porteria').on('change', function(e) {
+$(document).on('change', '#containner-porteria #tipo_evento_porteria', function(e) {
 
     $("#fechaIngresoPorteriaEventoInput").hide();
     $("#fechaSalidaPorteriaEventoInput").hide();

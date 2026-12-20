@@ -305,11 +305,9 @@ function clearFormProyecto(){
     $("#valor_proyecto").val(0);
 }
 
-$('.form-control').keyup(function() {
-    $(this).val($(this).val().toUpperCase());
-});
+mayusculasEnVista('proyectos');
 
-$("input[data-type='currency']").on({
+$(document).on({
     keyup: function(event) {
         if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
             formatCurrency($(this));
@@ -318,4 +316,4 @@ $("input[data-type='currency']").on({
     blur: function() {
         formatCurrency($(this), "blur");
     }
-});
+}, "#containner-proyectos input[data-type='currency']");

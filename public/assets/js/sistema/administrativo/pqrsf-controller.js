@@ -69,27 +69,27 @@ function initFilePondPqrsf() {
 }
 
 function initFilterPqrsf() {
-    $(document).on('change', '#fecha_desde_pqrsf_filter', function () {
+    $(document).off('change.vista', '#fecha_desde_pqrsf_filter').on('change.vista', '#fecha_desde_pqrsf_filter', function () {
         pqrsf_table.ajax.reload();
     });
     
-    $(document).on('change', '#fecha_hasta_pqrsf_filter', function () {
+    $(document).off('change.vista', '#fecha_hasta_pqrsf_filter').on('change.vista', '#fecha_hasta_pqrsf_filter', function () {
         pqrsf_table.ajax.reload();
     });
     
-    $(document).on('change', '#id_nit_pqrsf_filter', function () {
+    $(document).off('change.vista', '#id_nit_pqrsf_filter').on('change.vista', '#id_nit_pqrsf_filter', function () {
         pqrsf_table.ajax.reload();
     });
     
-    $(document).on('change', '#tipo_pqrsf_filter', function () {
+    $(document).off('change.vista', '#tipo_pqrsf_filter').on('change.vista', '#tipo_pqrsf_filter', function () {
         pqrsf_table.ajax.reload();
     });
     
-    $(document).on('change', '#area_pqrsf_filter', function () {
+    $(document).off('change.vista', '#area_pqrsf_filter').on('change.vista', '#area_pqrsf_filter', function () {
         pqrsf_table.ajax.reload();
     });
     
-    $(document).on('change', '#estado_pqrsf_filter', function () {
+    $(document).off('change.vista', '#estado_pqrsf_filter').on('change.vista', '#estado_pqrsf_filter', function () {
         pqrsf_table.ajax.reload();
     });
 }

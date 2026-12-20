@@ -841,7 +841,7 @@ function readFileEstadoCuenta(input) {
     }
 }
 
-$("input[data-type='currency']").on({
+$(document).on({
     keyup: function(event) {
         if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
             formatCurrency($(this));
@@ -850,7 +850,7 @@ $("input[data-type='currency']").on({
     blur: function() {
         formatCurrency($(this), "blur");
     }
-});
+}, "#containner-estadocuenta input[data-type='currency']");
 
 $(document).on('click', '#reloadEstadoCuenta', function () {
     showViewEstadoCuenta(1);

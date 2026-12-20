@@ -14,19 +14,19 @@ function novedadesInit() {
 }
 
 function initFilterNovedades() {
-    $(document).on('change', '#id_porteria_novedad_filter', function () {
+    $(document).off('change.vista', '#id_porteria_novedad_filter').on('change.vista', '#id_porteria_novedad_filter', function () {
         novedades_table.ajax.reload();
     });
-    $(document).on('change', '#tipo_novedades_filter', function () {
+    $(document).off('change.vista', '#tipo_novedades_filter').on('change.vista', '#tipo_novedades_filter', function () {
         novedades_table.ajax.reload();
     });
-    $(document).on('change', '#area_novedades_filter', function () {
+    $(document).off('change.vista', '#area_novedades_filter').on('change.vista', '#area_novedades_filter', function () {
         novedades_table.ajax.reload();
     });
-    $(document).on('change', '#fecha_desde_novedades', function () {
+    $(document).off('change.vista', '#fecha_desde_novedades').on('change.vista', '#fecha_desde_novedades', function () {
         novedades_table.ajax.reload();
     });
-    $(document).on('change', '#id_porteria_nofecha_hasta_novedadesvedad_filter', function () {
+    $(document).off('change.vista', '#fecha_hasta_novedades').on('change.vista', '#fecha_hasta_novedades', function () {
         novedades_table.ajax.reload();
     });
 }

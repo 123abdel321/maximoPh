@@ -1,5 +1,4 @@
 var import_recibos_table = null;
-var inputImportadorRecibos = document.getElementById('importador_recibos');
 var channelImportadorRecibos = pusher.subscribe('importador-recibos-'+localStorage.getItem("notificacion_code"));
 
 function importrecibosInit() {

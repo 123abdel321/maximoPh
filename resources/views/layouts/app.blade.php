@@ -261,7 +261,6 @@
     <script src="{{ asset('assets/js/sistema/dataTables.fixedHeader.min.js') }}"></script>
     <script src="{{ asset('assets/js/sistema/dataTables.fixedColumns.min.js') }}"></script>
     <!-- QUILL -->
-    <script src="assets/js/sistema/quill.min.js"></script>
     
     <!-- SELECT 2  -->
     <script src="{{ asset('assets/js/sistema/select2.full.min.js') }}"></script>
@@ -272,7 +271,7 @@
     <!-- countUp -->
     <script src="https://cdn.jsdelivr.net/npm/countup@1.8.2/dist/countUp.min.js"></script>
     <!-- PUSHER -->
-    <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+    <script src="{{ asset('assets/js/sistema/pusher.min.js') }}"></script>
     <!-- <script src="https://cdn.datatables.net/colreorder/1.7.0/js/dataTables.colReorder.min.js" rel="stylesheet"></script> -->
     <!-- WIZARD -->
     <script src="{{ asset('assets/js/sistema/jquery.bootstrap-wizard.js') }}"></script>
@@ -296,6 +295,8 @@
 
     <!-- SISTEMA -->
     <script src="{{ asset('assets/js/sistema/sistema.js') }}?v={{ config('app.version') }}"></script>
+    <script src="{{ asset('assets/js/sistema/conexion.js') }}?v={{ config('app.version') }}"></script>
+    <script src="{{ asset('assets/js/sistema/tab-manager.js') }}?v={{ config('app.version') }}"></script>
     <!-- INICIO -->
     <script src="{{ asset('assets/js/sistema/inicio.js') }}?v={{ config('app.version') }}"></script>
     <!-- NOTIFICACIONES -->
@@ -305,7 +306,6 @@
 
     <!-- <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mdb-ui-kit/3.6.0/mdb.min.js"></script> -->
     <!-- FULL CALENDER -->
-    <script src="{{ asset('assets/js/plugins/fullcalendar.min.js') }}"></script>
     <script>
         //VALIDAR TOTAL DE NOTIFICACIONES PENDIENTES
         // setTimeout(function(){

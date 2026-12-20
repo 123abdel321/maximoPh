@@ -199,15 +199,15 @@ $(document).on('click', '#reloadEmail', function () {
     }); 
 });
 
-$("#estado_email_filter").on('change', function(){
+$(document).on('change', '#containner-email #estado_email_filter', function(){
     email_table.ajax.reload();
 });
 
-$("#id_nit_email_filter").on('change', function(){
+$(document).on('change', '#containner-email #id_nit_email_filter', function(){
     email_table.ajax.reload();
 });
 
-$("#fecha_desde_email").on('change', function(){
+$(document).on('change', '#containner-email #fecha_desde_email', function(){
     const fecha_desde = $("#fecha_desde_email").val();
     const fecha_hasta = $("#fecha_hasta_email").val();
     if (fecha_desde && fecha_hasta) {
@@ -215,7 +215,7 @@ $("#fecha_desde_email").on('change', function(){
     }
 });
 
-$("#fecha_hasta_email").on('change', function(){
+$(document).on('change', '#containner-email #fecha_hasta_email', function(){
     const fecha_desde = $("#fecha_desde_email").val();
     const fecha_hasta = $("#fecha_hasta_email").val();
     if (fecha_desde && fecha_hasta) {

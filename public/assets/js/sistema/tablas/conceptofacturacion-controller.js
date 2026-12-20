@@ -678,7 +678,7 @@ $(document).on('click', '#updateConceptoFacturacion', function () {
     });
 });
 
-$("#pronto_pago_concepto_facturacion").on('change', function(event) {
+$(document).on('change', '#containner-conceptofacturacion #pronto_pago_concepto_facturacion', function(event) {
     if ($("input[type='checkbox']#pronto_pago_concepto_facturacion").is(':checked')) {
         $('#sub-title-pronto-pago').show();
         $('#input-id_cuenta_pronto_pago_gasto').show();
@@ -698,7 +698,7 @@ $("#pronto_pago_concepto_facturacion").on('change', function(event) {
     }
 });
 
-$("#intereses_concepto_facturacion").on('change', function(event) {
+$(document).on('change', '#containner-conceptofacturacion #intereses_concepto_facturacion', function(event) {
     if ($("input[type='checkbox']#intereses_concepto_facturacion").is(':checked')) {
         $("#sub-title-intereses").show();
         $("#input-dias_generar_intereses").show();
@@ -710,11 +710,9 @@ $("#intereses_concepto_facturacion").on('change', function(event) {
     }
 });
 
-$('.form-control').keyup(function() {
-    $(this).val($(this).val().toUpperCase());
-});
+mayusculasEnVista('conceptofacturacion');
 
-$("input[data-type='currency']").on({
+$(document).on({
     keyup: function(event) {
         if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
             formatCurrency($(this));
@@ -723,4 +721,4 @@ $("input[data-type='currency']").on({
     blur: function() {
         formatCurrency($(this), "blur");
     }
-});
+}, "#containner-conceptofacturacion input[data-type='currency']");
