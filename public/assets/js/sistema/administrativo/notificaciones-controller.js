@@ -159,9 +159,13 @@ function cargarSaldoEco() {
         dataType: 'json',
     }).done((res) => {
         if (!res.success) return;
+        const { whatsapp, email } = res.data;
+        // Solo a quien puede pagar y cuando hay algún envío que se pueda acabar
+        const comprar = $('#saldo-eco').data('comprar') && [whatsapp, email].some((s) => !s.sin_limite && !s.credencial_propia);
         $('#saldo-eco').html(
-            tarjetaSaldoEco('WhatsApp', 'fab fa-whatsapp text-success', res.data.whatsapp) +
-            tarjetaSaldoEco('Correos', 'fas fa-envelope text-warning', res.data.email)
+            tarjetaSaldoEco('WhatsApp', 'fab fa-whatsapp text-success', whatsapp) +
+            tarjetaSaldoEco('Correos', 'fas fa-envelope text-warning', email) +
+            (comprar ? '<div class="col-12 mb-3"><a class="btn btn-primary mb-0" href="/envios/comprar" target="_blank" rel="noopener">Comprar envíos</a></div>' : '')
         );
     }).fail(() => {
         $('#saldo-eco').empty();
@@ -171,6 +175,8 @@ function cargarSaldoEco() {
 function tarjetaSaldoEco(titulo, icono, saldo) {
     const numero = (n) => Number(n || 0).toLocaleString('es-CO');
     const enviadosMes = saldo.usados_mes + saldo.excedidos_mes;
+    const paquete = (saldo.paquetes || []).find((p) => p.vence);
+    const vence = paquete ? ` (${numero(paquete.disponibles)} vencen el ${new Date(`${paquete.vence}T00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })})` : '';
     let principal = '';
     let detalle = '';
     let aviso = '';
@@ -181,7 +187,7 @@ function tarjetaSaldoEco(titulo, icono, saldo) {
     } else if (saldo.sin_limite) {
         principal = `${numero(enviadosMes)} <span class="text-sm font-weight-normal">enviados este mes</span>`;
         detalle = 'Sin límite por ahora.';
-        if (saldo.saldo_comprado > 0) detalle += ` Comprados: ${numero(saldo.saldo_comprado)}.`;
+        if (saldo.saldo_comprado > 0) detalle += ` Comprados: ${numero(saldo.saldo_comprado)}${vence}.`;
     } else {
         const gratis = saldo.gratis_por_mes;
         const usados = Math.min(saldo.usados_mes, gratis);
@@ -191,7 +197,7 @@ function tarjetaSaldoEco(titulo, icono, saldo) {
         const color = agotado ? 'danger' : (pocos ? 'warning' : 'success');
 
         principal = `<span class="text-${color}">${numero(saldo.disponibles)}</span> <span class="text-sm font-weight-normal">disponibles</span>`;
-        detalle = `Gratis usados este mes: ${numero(usados)} de ${numero(gratis)} · Comprados: ${numero(saldo.saldo_comprado)}
+        detalle = `Gratis usados este mes: ${numero(usados)} de ${numero(gratis)} · Comprados: ${numero(saldo.saldo_comprado)}${vence}
             <div class="progress mt-2" style="height: 5px;">
                 <div class="progress-bar bg-${color}" role="progressbar" style="width: ${porcentaje}%; height: 5px;" aria-valuenow="${porcentaje}" aria-valuemin="0" aria-valuemax="100"></div>
             </div>`;

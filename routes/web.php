@@ -200,6 +200,8 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		Route::get('/email', [EmailController::class, 'index'])->middleware('permission:email read');
 		//NOTIFICACIONES
 		Route::get('/notificaciones', [EcoController::class, 'index'])->middleware('permission:notificaciones read');
+		// La pagan los mismos roles que ven la suscripción: lo revisa el controlador
+		Route::get('/envios/comprar', [\App\Http\Controllers\Empresa\SuscripcionErpController::class, 'comprarEnvios']);
 		
 	});
 	

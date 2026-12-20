@@ -51,7 +51,7 @@
         <div class="card mb-4" style="content-visibility: auto; overflow: auto; background-color: transparent; box-shadow: none;">
             <div class="card-body row">
 
-                <div class="row" id="saldo-eco"></div>
+                <div class="row" id="saldo-eco" data-comprar="{{ \App\Http\Controllers\Empresa\SuscripcionErpController::empresaQuePaga(auth()->user()) ? 1 : 0 }}"></div>
 
                 <ul class="nav nav-tabs" role="tablist" style="border-bottom: none;">
                     <li class="nav-item" role="presentation">

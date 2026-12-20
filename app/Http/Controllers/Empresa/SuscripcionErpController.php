@@ -7,8 +7,11 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use App\Http\Controllers\Controller;
 //HELPERS
+use App\Helpers\PortafolioERP\EnlaceEnvios;
 use App\Helpers\PortafolioERP\AvisoSuscripcion;
 //MODELS
+use App\Models\User;
+use App\Models\Sistema\Entorno;
 use App\Models\Empresa\Empresa;
 use App\Models\Empresa\UsuarioEmpresa;
 
@@ -23,18 +26,49 @@ class SuscripcionErpController extends Controller
      */
     public function show(Request $request)
     {
-        $usuario = $request->user();
+        $empresa = self::empresaQuePaga($request->user());
+
+        if (!$empresa) {
+            return response()->json(['success' => false, 'data' => null, 'message' => 'No puedes ver la suscripción de esta empresa.'], 403);
+        }
+
+        return response()->json(['success' => true, 'data' => $this->aviso($empresa, $request->boolean('refrescar'))]);
+    }
+
+    /** GET /envios/comprar: abre la página de Portafolio ERP donde se compran correos y WhatsApp. */
+    public function comprarEnvios(Request $request)
+    {
+        $empresa = self::empresaQuePaga($request->user());
+        abort_unless($empresa, 403, 'No puedes comprar envíos para esta empresa.');
+        abort_unless($empresa->token_db_portafolio && $empresa->token_api_portafolio, 403, 'Esta empresa no está enlazada con Portafolio ERP.');
+
+        $tokenEco = Entorno::where('nombre', 'eco_login')->value('valor');
+        abort_unless($tokenEco, 403, 'Primero activa las notificaciones de esta empresa.');
+
+        try {
+            $respuesta = (new EnlaceEnvios($empresa->token_db_portafolio, $tokenEco))->send($empresa->id);
+        } catch (\Throwable $e) {
+            $respuesta = ['status' => 0, 'response' => (object) ['message' => $e->getMessage()]];
+        }
+
+        if ($respuesta['status'] !== 200 || empty($respuesta['response']->data['url'])) {
+            Log::warning('No se pudo abrir la compra de envíos', ['empresa' => $empresa->id, 'status' => $respuesta['status'], 'error' => $respuesta['response']->message ?? null]);
+            abort(403, $respuesta['status'] === 422 ? $respuesta['response']->message : 'No pudimos abrir la compra de envíos. Intenta de nuevo en unos minutos.');
+        }
+
+        return redirect()->away($respuesta['response']->data['url']);
+    }
+
+    /** La empresa seleccionada, si este usuario es de los que pagan por ella. */
+    public static function empresaQuePaga(User $usuario): ?Empresa
+    {
         $empresa = Empresa::where('token_db_maximo', $usuario->has_empresa)->first();
         $puede = $empresa && UsuarioEmpresa::where('id_empresa', $empresa->id)
             ->where('id_usuario', $usuario->id)
             ->whereIn('id_rol', self::ROLES)
             ->exists();
 
-        if (!$puede) {
-            return response()->json(['success' => false, 'data' => null, 'message' => 'No puedes ver la suscripción de esta empresa.'], 403);
-        }
-
-        return response()->json(['success' => true, 'data' => $this->aviso($empresa, $request->boolean('refrescar'))]);
+        return $puede ? $empresa : null;
     }
 
     private function aviso(Empresa $empresa, bool $refrescar): ?array
