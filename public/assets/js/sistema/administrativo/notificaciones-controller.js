@@ -518,6 +518,7 @@ function cargarSaldoEco() {
             tarjetaSaldoEco('Correos', 'fas fa-envelope', email, 'email')
         );
         if ($('#notificacionConsumoModal').hasClass('show')) pintarConsumoEco();
+        if ($('#notificacionesEmailRedactarModal').hasClass('show')) pintarBotonRedactar();
         Object.keys(CANALES_ECO).forEach(pintarSinSaldoEco);
     }).fail(() => {
         $('#saldo-eco').empty();
@@ -879,6 +880,7 @@ $(document).on('click', '#notificacionesEco .nt-reenviar-sin-saldo', function ()
 
 /* ============================================================
    Redactar correo o WhatsApp (propio de Máximo)
+   Solo llega a quien tiene inmueble o cuota extra / multa.
    ============================================================ */
 
 var quillEditorNotify = null;
@@ -889,23 +891,39 @@ var $comboEmailZonaRedactar = null;
 var limpiarInputFileNotificaciones = false;
 var channelEmailGeneral = pusher.subscribe('facturacion-email-'+localStorage.getItem("notificacion_code"));
 
+const MAX_WHATSAPP_REDACTAR = 1000;
+let canalRedactar = 'email';
+let alcanceRedactar = null;      // respuesta de notificaciones-destinatarios
+let pedidoAlcanceRedactar = 0;   // descarta respuestas viejas
+let esperaAlcanceRedactar = null;
+
+const $modalRedactar = () => $('#notificacionesEmailRedactarModal');
+
 function iniciarRedactarEco() {
     quillEditorNotify = null; // el de una apertura anterior ya no está en pantalla
     uploadedFilesNotify = [];
-    $('#contenedor_archivos').hide();
     if (document.querySelector('#email-files')) initFilesPEco();
     initCombosRedactarEco();
 }
+
+/* ---------- Adjunto (FilePond) ---------- */
 
 function initFilesPEco() {
     pondNotificaciones = FilePond.create(document.querySelector('#email-files'), {
         allowImagePreview: true,
         imagePreviewUpscale: true,
-        allowMultiple: true,
+        allowMultiple: false,   // los jobs envían un solo archivo
+        maxFiles: 1,
         instantUpload: true,
+        credits: false,
+        labelIdle: 'Arrastra el archivo aquí o <span class="filepond--label-action">búscalo</span>',
+        labelFileProcessing: 'Subiendo',
+        labelFileProcessingComplete: 'Listo',
+        labelFileProcessingError: 'No se pudo subir',
+        labelTapToCancel: 'toca para cancelar',
+        labelTapToRetry: 'toca para reintentar',
+        labelTapToUndo: 'toca para quitar',
     });
-
-    $('.filepond--credits').remove();
 
     pondNotificaciones.setOptions({
         server: {
@@ -917,15 +935,12 @@ function initFilesPEco() {
                     'Accept': 'application/json',
                 },
                 onload: (response) => {
-                    const uploadedImagePath = JSON.parse(response);
-                    uploadedFilesNotify.push({
-                        'id': uploadedImagePath.id,
-                        'url': uploadedImagePath.path
-                    });
-                    return uploadedImagePath.path;
+                    const subido = JSON.parse(response);
+                    uploadedFilesNotify = [{ id: subido.id, url: subido.path }];
+                    return subido.path;
                 },
                 onerror: (response) => {
-                    console.error('Error al subir la imagen: ', response);
+                    console.error('Error al subir el archivo: ', response);
                 }
             },
             revert: {
@@ -934,29 +949,287 @@ function initFilesPEco() {
                 headers: {
                     'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                 },
-                onload: (response) => {
-                    // Aquí también puedes actualizar el array si necesitas
-                    console.log('Archivo revertido del servidor: ',response);
-                }
             }
         }
     });
 
-    pondNotificaciones.on('addfile', actualizarEstadopondNotificaciones);
-    pondNotificaciones.on('processfile', actualizarEstadopondNotificaciones);
-    pondNotificaciones.on('processfileprogress', actualizarEstadopondNotificaciones);
-    pondNotificaciones.on('removefile', actualizarEstadopondNotificaciones);
+    pondNotificaciones.on('addfile', estadoAdjuntoRedactar);
+    pondNotificaciones.on('processfilestart', estadoAdjuntoRedactar);
+    pondNotificaciones.on('processfile', estadoAdjuntoRedactar);
+    pondNotificaciones.on('processfileabort', estadoAdjuntoRedactar);
 
     clearFilesInputNotificaciones();
 }
 
+function clearFilesInputNotificaciones() {
+    uploadedFilesNotify = [];
+    if (!pondNotificaciones) return;
+    pondNotificaciones.off('removefile');
+    pondNotificaciones.removeFiles();
+    pondNotificaciones.on('removefile', (error, file) => {
+        uploadedFilesNotify = [];
+        estadoAdjuntoRedactar();
+        if (error || limpiarInputFileNotificaciones) {
+            limpiarInputFileNotificaciones = false;
+            return;
+        }
+        const id = file.getMetadata('id');
+        if (!id) return; // solo estaba en caché: FilePond ya lo revirtió
+        $.ajax({
+            url: base_url + 'archivo-general',
+            method: 'DELETE',
+            data: JSON.stringify({ id, relationType: file.getMetadata('relation_type') }),
+            headers: headers,
+            dataType: 'json',
+        }).fail((res) => {
+            agregarToast('error', 'No se pudo quitar el archivo', res.message);
+        });
+    });
+}
+
+/** Mientras un archivo sube no se puede enviar (antes bloqueaba siempre que no hubiera adjunto). */
+function adjuntoSubiendoRedactar() {
+    if (!pondNotificaciones) return false;
+    const { PROCESSING_QUEUED, PROCESSING } = FilePond.FileStatus;
+    return pondNotificaciones.getFiles().some((f) => f.status === PROCESSING || f.status === PROCESSING_QUEUED);
+}
+
+function estadoAdjuntoRedactar() {
+    pintarVistaWhatsappRedactar();
+    pintarBotonRedactar();
+}
+
+/* ---------- Combos ---------- */
+
+function opcionesComboRedactar(url, placeholder, extra = {}) {
+    return {
+        theme: 'bootstrap-5',
+        dropdownParent: $modalRedactar(),
+        delay: 250,
+        placeholder,
+        allowClear: true,
+        width: '100%',
+        language: {
+            noResults: () => 'No hay resultados',
+            searching: () => 'Buscando…',
+            inputTooShort: () => 'Escribe 1 o más caracteres',
+        },
+        ajax: {
+            url,
+            headers: headers,
+            dataType: 'json',
+            data: (params) => ({ search: params.term, ...extra }),
+            processResults: (data) => ({ results: data.data }),
+        }
+    };
+}
+
+function initCombosRedactarEco() {
+    // Solo copropietarios o residentes con inmueble o cuota extra
+    $comboEmailNitRedactar = $('#id_nit_redactar_email').select2(
+        opcionesComboRedactar('api/inmueble-combo', 'Busca por nombre, documento o apartamento', { facturables: 1 })
+    );
+    $comboEmailZonaRedactar = $('#id_zona_redactar_email').select2(
+        opcionesComboRedactar('api/zona-combo', 'Selecciona una zona')
+    );
+}
+
+/* ---------- Para quién ---------- */
+
+function paraRedactar() {
+    return $('input[name="redactar_para"]:checked').val() || 'todos';
+}
+
+/** Lo que se manda al backend: solo el filtro que corresponde a la opción elegida. */
+function filtroRedactar() {
+    const para = paraRedactar();
+    return {
+        id_zona: para === 'zona' ? ($comboEmailZonaRedactar.val() || null) : null,
+        id_nit: para === 'persona' ? ($comboEmailNitRedactar.val() || null) : null,
+    };
+}
+
+function cambiarParaRedactar() {
+    const para = paraRedactar();
+    $('#redactarCampoZona').prop('hidden', para !== 'zona');
+    $('#redactarCampoPersona').prop('hidden', para !== 'persona');
+    if (para === 'zona' && !$comboEmailZonaRedactar.val()) setTimeout(() => $comboEmailZonaRedactar.select2('open'), 50);
+    if (para === 'persona' && !$comboEmailNitRedactar.val()) setTimeout(() => $comboEmailNitRedactar.select2('open'), 50);
+    pedirAlcanceRedactar();
+}
+
+function pedirAlcanceRedactar() {
+    clearTimeout(esperaAlcanceRedactar);
+    const para = paraRedactar();
+    const filtro = filtroRedactar();
+    const $caja = $('#redactarAlcance').removeClass('ok mal');
+
+    if ((para === 'zona' && !filtro.id_zona) || (para === 'persona' && !filtro.id_nit)) {
+        alcanceRedactar = null;
+        $caja.html(`<i class="fas fa-circle-info"></i><div>${para === 'zona' ? 'Elige la zona para ver a cuántos les llega.' : 'Busca a la persona que recibirá el mensaje.'}</div>`);
+        pintarBotonRedactar();
+        return;
+    }
+
+    alcanceRedactar = null;
+    $caja.html('<i class="fas fa-spinner fa-spin"></i><div>Contando destinatarios…</div>');
+    pintarBotonRedactar();
+
+    const pedido = ++pedidoAlcanceRedactar;
+    esperaAlcanceRedactar = setTimeout(() => {
+        $.ajax({
+            url: base_url + 'notificaciones-destinatarios',
+            method: 'GET',
+            data: { canal: canalRedactar, ...filtro },
+            headers: headers,
+            dataType: 'json',
+        }).done((res) => {
+            if (pedido !== pedidoAlcanceRedactar || !res.success) return;
+            alcanceRedactar = res.data;
+            pintarAlcanceRedactar();
+        }).fail(() => {
+            if (pedido !== pedidoAlcanceRedactar) return;
+            alcanceRedactar = null;
+            $caja.html('<i class="fas fa-triangle-exclamation"></i><div>No pudimos contar los destinatarios. Puedes enviar igual.</div>');
+            pintarBotonRedactar();
+        });
+    }, 150);
+}
+
+function pintarAlcanceRedactar() {
+    const a = alcanceRedactar;
+    const $caja = $('#redactarAlcance').removeClass('ok mal');
+    if (!a) return;
+
+    const n = (x) => Number(x || 0).toLocaleString('es-CO');
+    const dato = canalRedactar === 'email' ? 'correo' : 'celular';
+    const para = paraRedactar();
+
+    if (a.fuera) {
+        $caja.addClass('mal').html(`<i class="fas fa-user-slash"></i><div><strong>Esta persona no tiene inmueble ni cuota extra.</strong> Solo se les escribe a copropietarios y residentes activos.</div>`);
+        pintarBotonRedactar();
+        return;
+    }
+
+    const extras = [];
+    if (a.sin_contacto) extras.push(`${n(a.sin_contacto)} sin ${dato} registrado`);
+    if (a.apagados) extras.push(`${n(a.apagados)} con las notificaciones apagadas`);
+
+    let titulo;
+    if (para === 'persona') {
+        titulo = a.reciben ? `Le llega a esta persona.` : `A esta persona no le llega: ${a.sin_contacto ? `no tiene ${dato}` : 'tiene las notificaciones apagadas'}.`;
+    } else {
+        const donde = para === 'zona' ? ' de esta zona' : '';
+        titulo = a.reciben
+            ? `Le llega a <strong>${n(a.reciben)}</strong> de ${n(a.copropietarios)} ${a.copropietarios === 1 ? 'copropietario' : 'copropietarios'}${donde}.`
+            : `<strong>Nadie${donde} lo recibiría</strong>: ninguno tiene ${dato} o todos tienen las notificaciones apagadas.`;
+    }
+
+    const lista = para !== 'persona' && extras.length
+        ? `<ul>${extras.map((e) => `<li>${e}</li>`).join('')}</ul>`
+        : '';
+
+    $caja.addClass(a.reciben ? 'ok' : 'mal')
+        .html(`<i class="fas ${a.reciben ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i><div>${titulo}${lista}</div>`);
+    pintarBotonRedactar();
+}
+
+/* ---------- Mensaje ---------- */
+
+function obtenerContenidoCorreo() {
+    if (!quillEditorNotify) return '';
+    return quillEditorNotify.getText().trim() ? quillEditorNotify.root.innerHTML : '';
+}
+
+function plantillaWhatsappRedactar() {
+    return $('input[name="tipo_envio_whatsapp"]:checked').val() || 'general_text';
+}
+
+function pintarContadorWhatsappRedactar() {
+    const largo = ($('#whatsapp_mensaje').val() || '').length;
+    $('#contador_whatsapp').text(`${largo.toLocaleString('es-CO')} / ${MAX_WHATSAPP_REDACTAR.toLocaleString('es-CO')}`);
+    $('#contador_whatsapp_caja')
+        .toggleClass('cerca', largo >= MAX_WHATSAPP_REDACTAR * 0.9 && largo < MAX_WHATSAPP_REDACTAR)
+        .toggleClass('lleno', largo >= MAX_WHATSAPP_REDACTAR);
+}
+
+function pintarVistaWhatsappRedactar() {
+    const texto = $('#whatsapp_mensaje').val() || '';
+    const conPdf = plantillaWhatsappRedactar() === 'general_media';
+    const archivo = pondNotificaciones && pondNotificaciones.getFiles()[0];
+    const hora = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+
+    const adjunto = conPdf
+        ? `<div class="adjunto"><i class="fas fa-file-pdf"></i>${archivo ? pvTexto(archivo.filename) : 'Documento.pdf'}</div>`
+        : '';
+    const cuerpo = texto.trim() ? pvTexto(texto) : '<span class="vacio">Tu mensaje aparecerá aquí</span>';
+    $('#redactarVistaWhatsapp').html(`${adjunto}${cuerpo}<time>${hora}</time>`);
+}
+
+function pintarAdjuntoRedactar() {
+    const whatsapp = canalRedactar === 'whatsapp';
+    const conPdf = plantillaWhatsappRedactar() === 'general_media';
+    $('#contenedor_archivos').prop('hidden', whatsapp && !conPdf);
+    $('#redactarAdjuntoTitulo').text(whatsapp ? 'Documento PDF' : 'Adjunto');
+    $('#redactarAdjuntoNota').text(whatsapp ? 'Obligatorio · un archivo' : 'Opcional · un archivo');
+}
+
+/* ---------- Pie: saldo y botón ---------- */
+
+function pintarSaldoRedactar() {
+    const s = saldoEco && saldoEco[canalRedactar];
+    const $saldo = $('#redactarSaldo').removeClass('mal').empty();
+    if (!s) return;
+    if (s.credencial_propia || s.sin_limite) {
+        $saldo.text('Envíos sin límite');
+        return;
+    }
+    const n = (x) => Number(x || 0).toLocaleString('es-CO');
+    const disponibles = Number(s.disponibles || 0);
+    const necesarios = alcanceRedactar ? alcanceRedactar.reciben : 0;
+    const nombre = canalRedactar === 'email' ? 'correos' : 'WhatsApp';
+
+    if (disponibles <= 0) {
+        $saldo.addClass('mal').html(`Sin saldo de ${nombre}: quedarán pendientes hasta que compres. ${puedeComprarEnviosEco() ? '<a class="nr-comprar">Comprar</a>' : ''}`);
+    } else if (necesarios > disponibles) {
+        $saldo.addClass('mal').html(`Tienes ${n(disponibles)} disponibles: ${n(necesarios - disponibles)} quedarán pendientes. ${puedeComprarEnviosEco() ? '<a class="nr-comprar">Comprar</a>' : ''}`);
+    } else {
+        $saldo.text(`${n(disponibles)} ${nombre} disponibles`);
+    }
+}
+
+function pintarBotonRedactar() {
+    const para = paraRedactar();
+    const a = alcanceRedactar;
+    const adicionales = canalRedactar === 'email' ? $('#correos_adicionales_email').val() : $('#whatsapp_adicionales_email').val();
+    const hayAdicionales = !!(adicionales || '').trim();
+
+    const $btn = canalRedactar === 'email' ? $('#sendEmailRedactado') : $('#sendWhatsappRedactado');
+    const nombre = canalRedactar === 'email' ? 'correo' : 'WhatsApp';
+    let texto = `Enviar ${nombre}`;
+    if (a && a.reciben && para !== 'persona') texto = `Enviar a ${a.reciben.toLocaleString('es-CO')}`;
+
+    const faltaFiltro = (para === 'zona' && !filtroRedactar().id_zona) || (para === 'persona' && !filtroRedactar().id_nit);
+    const nadie = a && !a.reciben && !hayAdicionales;
+
+    $btn.find('span').text(texto);
+    $btn.prop('disabled', faltaFiltro || nadie || adjuntoSubiendoRedactar());
+    pintarSaldoRedactar();
+}
+
+/* ---------- Abrir y limpiar ---------- */
+
 function clearFormNotificaciones() {
     limpiarInputFileNotificaciones = true;
-    $("#id_nit_email").val('').change();
-    $("#id_zona_email").val('').change();
-    $("#asunto_email").val('');
-    $("#correos_adicionales_email").val('');
-    
+    $('input[name="redactar_para"][value="todos"]').prop('checked', true);
+    $('input[name="tipo_envio_whatsapp"][value="general_text"]').prop('checked', true);
+    $comboEmailNitRedactar && $comboEmailNitRedactar.val(null).trigger('change.select2');
+    $comboEmailZonaRedactar && $comboEmailZonaRedactar.val(null).trigger('change.select2');
+    $('#redactarCampoZona, #redactarCampoPersona').prop('hidden', true);
+    $('#asunto_email, #correos_adicionales_email, #whatsapp_adicionales_email, #whatsapp_mensaje').val('');
+    $('#form-notificaciones-email').removeClass('was-validated');
+    $modalRedactar().find('.modal-content').removeClass('enviando');
+
     if (quillEditorNotify) {
         quillEditorNotify.setContents([]);
     } else {
@@ -964,328 +1237,143 @@ function clearFormNotificaciones() {
             theme: 'snow',
             modules: {
                 toolbar: [
+                    [{ 'header': [2, 3, false] }],
                     ['bold', 'italic', 'underline'],
                     [{ 'list': 'ordered'}, { 'list': 'bullet' }],
                     ['link'],
                     ['clean']
                 ]
             },
-            placeholder: 'Redacta tu mensaje aquí...'
+            placeholder: 'Escribe aquí el mensaje para los copropietarios…'
         });
     }
 
     clearFilesInputNotificaciones();
 }
 
-function clearFilesInputNotificaciones() {
-    uploadedFilesNotify = [];
-    pondNotificaciones.off('removefile');
-    pondNotificaciones.removeFiles();
-    pondNotificaciones.on('removefile', (error, file) => {
-        if (error) {
-            console.error('Error al eliminar archivo:', error);
-            return;
-        }
+function abrirRedactarEco(canal) {
+    canalRedactar = canal;
+    clearFormNotificaciones();
 
-        const id = file.getMetadata('id');
-        const relationType = file.getMetadata('relation_type');
+    const email = canal === 'email';
+    $modalRedactar().find('.modal-content').attr('data-canal', canal);
+    $('#redactarIcono').attr('class', email ? 'fas fa-envelope' : 'fab fa-whatsapp');
+    $('#textNotificacionesRedactar').text(email ? 'Redactar correo' : 'Redactar WhatsApp');
 
-        if (limpiarInputFileNotificaciones) {
-            limpiarInputFileNotificaciones = false;
-            return;
-        }
+    pintarContadorWhatsappRedactar();
+    pintarVistaWhatsappRedactar();
+    pintarAdjuntoRedactar();
+    pedirAlcanceRedactar();
+    if (!saldoEco) cargarSaldoEco();
 
-        $.ajax({
-            url: base_url + 'archivo-general',
-            method: 'DELETE',
-            data: JSON.stringify({
-                id: id,
-                relationType: relationType
-            }),
-            headers: headers,
-            dataType: 'json',
-        }).done((res) => {
-        }).fail((res) => {
-            agregarToast('error', 'Eliminación errada', res.message);
-        });
-    });
+    $modalRedactar().modal('show');
 }
 
-function actualizarEstadopondNotificaciones() {
-    const algunArchivoCargando = pondNotificaciones.getFiles().some(file => file.status === 5);
-    $("#sendEmailRedactado").prop("disabled", !algunArchivoCargando);
-}
+$(document).on('shown.bs.modal', '#notificacionesEmailRedactarModal', function () {
+    if (canalRedactar === 'email') $('#asunto_email').trigger('focus');
+    else $('#whatsapp_mensaje').trigger('focus');
+});
 
+$(document).on('click', '#redactarEmail', () => abrirRedactarEco('email'));
+$(document).on('click', '#redactarWhatsapp', () => abrirRedactarEco('whatsapp'));
 
-function initCombosRedactarEco() {
-    $comboEmailNitRedactar = $('#id_nit_redactar_email').select2({
-        theme: 'bootstrap-5',
-        dropdownParent: $('#notificacionesEmailRedactarModal'),
-        delay: 250,
-        placeholder: "Seleccione un nit",
-        allowClear: true,
+$(document).on('change', 'input[name="redactar_para"]', cambiarParaRedactar);
+$(document).on('change', '#id_zona_redactar_email, #id_nit_redactar_email', pedirAlcanceRedactar);
+$(document).on('input', '#correos_adicionales_email, #whatsapp_adicionales_email', pintarBotonRedactar);
 
-        language: {
-            noResults: function() {
-                return "No hay resultado";        
-            },
-            searching: function() {
-                return "Buscando..";
-            },
-            inputTooShort: function () {
-                return "Por favor introduce 1 o más caracteres";
-            }
-        },
-        ajax: {
-            url: 'api/inmueble-combo',
-            headers: headers,
-            dataType: 'json',
-            data: function (params) {
-                var query = {
-                    search: params.term
-                }
-                return query;
-            },
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            },
+$(document).on('change', 'input[name="tipo_envio_whatsapp"]', function () {
+    pintarAdjuntoRedactar();
+    pintarVistaWhatsappRedactar();
+});
+
+$(document).on('input', '#whatsapp_mensaje', function () {
+    pintarContadorWhatsappRedactar();
+    pintarVistaWhatsappRedactar();
+});
+
+$(document).on('click', '#notificacionesEmailRedactarModal .nr-comprar', function () {
+    irAComprarEnviosEco(canalRedactar);
+});
+
+/* ---------- Enviar ---------- */
+
+function validarRedactar() {
+    if (canalRedactar === 'email') {
+        if (!$('#asunto_email').val().trim()) return ['Falta el asunto', 'Escribe un asunto para que sepan de qué se trata.', '#asunto_email'];
+        if (!obtenerContenidoCorreo()) return ['Falta el mensaje', 'Escribe el contenido del correo.', null];
+    } else {
+        if (!$('#whatsapp_mensaje').val().trim()) return ['Falta el mensaje', 'Escribe el texto del WhatsApp.', '#whatsapp_mensaje'];
+        if (plantillaWhatsappRedactar() === 'general_media' && !uploadedFilesNotify.length) {
+            return ['Falta el PDF', 'Adjunta el documento o cambia a "Solo texto".', null];
         }
-    });
-    
-    $comboEmailZona = $('#id_zona_email').select2({
-        theme: 'bootstrap-5',
-        delay: 250,
-        placeholder: "Seleccione una zona",
-        allowClear: true,
-        language: {
-            noResults: function() {
-                return "No hay resultado";        
-            },
-            searching: function() {
-                return "Buscando..";
-            },
-            inputTooShort: function () {
-                return "Por favor introduce 1 o más caracteres";
-            }
-        },
-        ajax: {
-            url: 'api/zona-combo',
-            headers: headers,
-            dataType: 'json',
-            data: function (params) {
-                var query = {
-                    search: params.term
-                }
-                return query;
-            },
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            },
-        }
-    });
-
-    $comboEmailZonaRedactar = $('#id_zona_redactar_email').select2({
-        theme: 'bootstrap-5',
-        delay: 250,
-        dropdownParent: $('#notificacionesEmailRedactarModal'),
-        placeholder: "Seleccione una zona",
-        allowClear: true,
-        language: {
-            noResults: function() {
-                return "No hay resultado";        
-            },
-            searching: function() {
-                return "Buscando..";
-            },
-            inputTooShort: function () {
-                return "Por favor introduce 1 o más caracteres";
-            }
-        },
-        ajax: {
-            url: 'api/zona-combo',
-            headers: headers,
-            dataType: 'json',
-            data: function (params) {
-                var query = {
-                    search: params.term
-                }
-                return query;
-            },
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            },
-        }
-    });
-}
-
-// Obtener el contenido HTML del editor
-function obtenerContenidoCorreo() {
-    if (quillEditorNotify) {
-        return quillEditorNotify.root.innerHTML;
     }
-    return '';
+    if (adjuntoSubiendoRedactar()) return ['Archivo subiendo', 'Espera a que el archivo termine de subir.', null];
+    return null;
 }
 
-$(document).on('click', '#sendEmailRedactado', function () {
-    var form = document.querySelector('#form-notificaciones-email');
-
-    if(!form.checkValidity()){
-        form.classList.add('was-validated');
+function enviarRedactarEco() {
+    const error = validarRedactar();
+    if (error) {
+        agregarToast('error', error[0], error[1]);
+        if (error[2]) $(error[2]).trigger('focus');
+        else if (canalRedactar === 'email' && quillEditorNotify) quillEditorNotify.focus();
         return;
     }
 
-    let data = {
-        mensaje: obtenerContenidoCorreo(),
-        asunto: $('#asunto_email').val(),
-        id_nit: $comboEmailNitRedactar.val(),
-        id_zona: $comboEmailZonaRedactar.val(),
-        correos: $('#correos_adicionales_email').val(),
-        archivos: uploadedFilesNotify
-    }
+    const email = canalRedactar === 'email';
+    const filtro = filtroRedactar();
+    const data = email
+        ? {
+            mensaje: obtenerContenidoCorreo(),
+            asunto: $('#asunto_email').val().trim(),
+            ...filtro,
+            correos: $('#correos_adicionales_email').val(),
+            archivos: uploadedFilesNotify,
+        }
+        : {
+            plantilla: plantillaWhatsappRedactar(),
+            mensaje: $('#whatsapp_mensaje').val(),
+            ...filtro,
+            numeros: $('#whatsapp_adicionales_email').val(),
+            archivos: plantillaWhatsappRedactar() === 'general_media' ? uploadedFilesNotify : [],
+        };
 
-    $("#sendEmailRedactado").hide();
-    $("#sendEmailRedactadoLoading").show();
+    const $contenido = $modalRedactar().find('.modal-content').addClass('enviando');
+    const canal = canalRedactar;
 
     $.ajax({
-        url: base_url + 'email-send',
+        url: base_url + (email ? 'email-send' : 'whatsapp-send'),
         method: 'POST',
         data: JSON.stringify(data),
         headers: headers,
         dataType: 'json',
     }).done((res) => {
-        if(res.success){
-
-            $("#sendEmailRedactado").show();
-            $("#sendEmailRedactadoLoading").hide();
-            $("#notificacionesEmailRedactarModal").modal('hide');
-            
-            recargarCanalEco('email', true);
-            cargarSaldoEco();
-            agregarToast('exito', 'Envio exitoso', 'Correo enviado con exito!', true);
+        $contenido.removeClass('enviando');
+        if (!res.success) {
+            agregarToast('error', 'No se pudo enviar', res.message || '');
+            return;
         }
+        $modalRedactar().modal('hide');
+        recargarCanalEco(canal, true);
+        cargarSaldoEco();
+        agregarToast('exito', 'En camino', res.message || (email ? 'Los correos se están enviando.' : 'Los WhatsApp se están enviando.'), true);
     }).fail((err) => {
-        $('#sendEmailRedactado').show();
-        $('#sendEmailRedactadoLoading').hide();
-
-        var mensaje = err.responseJSON.message;
-        var errorsMsg = arreglarMensajeError(mensaje);
-        agregarToast('error', 'Envio errada', errorsMsg);
+        $contenido.removeClass('enviando');
+        const mensaje = err.responseJSON ? err.responseJSON.message : 'Revisa tu conexión e intenta de nuevo.';
+        agregarToast('error', 'No se pudo enviar', arreglarMensajeError(mensaje));
     });
-});
+}
 
-$(document).on('click', '#sendWhatsappRedactado', function () {
-    var form = document.querySelector('#form-notificaciones-email');
-
-    if(!form.checkValidity()){
-        form.classList.add('was-validated');
-        return;
-    }
-
-    let data = {
-        plantilla: $('#tipo_envio_whatsapp').val(),
-        mensaje: $('#whatsapp_mensaje').val(),
-        id_nit: $comboEmailNitRedactar.val(),
-        id_zona: $comboEmailZonaRedactar.val(),
-        numeros: $('#whatsapp_adicionales_email').val(),
-        archivos: uploadedFilesNotify
-    }
-
-    $("#sendWhatsappRedactado").hide();
-    $("#sendEmailRedactadoLoading").show();
-
-    $.ajax({
-        url: base_url + 'whatsapp-send',
-        method: 'POST',
-        data: JSON.stringify(data),
-        headers: headers,
-        dataType: 'json',
-    }).done((res) => {
-        if(res.success){
-
-            $("#sendWhatsappRedactado").show();
-            $("#sendEmailRedactadoLoading").hide();
-            $("#notificacionesEmailRedactarModal").modal('hide');
-            
-            recargarCanalEco('whatsapp', true);
-            cargarSaldoEco();
-            agregarToast('exito', 'Envio exitoso', 'Whatsapp enviado con exito!', true);
-        }
-    }).fail((err) => {
-        $('#sendWhatsappRedactado').show();
-        $('#sendEmailRedactadoLoading').hide();
-
-        var mensaje = err.responseJSON.message;
-        var errorsMsg = arreglarMensajeError(mensaje);
-        agregarToast('error', 'Envio errada', errorsMsg);
-    });
-});
-
-
-$(document).on('click', '#redactarEmail', function () {
-    clearFormNotificaciones();
-    $("#whatsapp_mensaje").hide();
-    $("#input_mensaje_email").show();
-    $("#input_asunto_email").show();
-    $("#sendEmailRedactado").show();
-    $("#sendWhatsappRedactado").hide();
-    $("#div_tipo_envio_whatsapp").hide();
-    $("#input_correos_adicionales_email").show();
-    $("#input_whatsapp_adicionales_email").hide();
-    $("#input_whatsapp_adicionales_email").hide();
-    $("#textNotificacionesRedactar").html("Redactar correo");
-    $("#id_nit_redactar_email").val('').trigger('change');
-    $("#id_zona_redactar_email").val('').trigger('change');
-
-    $("#notificacionesEmailRedactarModal").modal('show');
-});
-
-$(document).on('click', '#redactarWhatsapp', function () {
-    clearFormNotificaciones();
-    $("#whatsapp_mensaje").show();
-    $("#input_mensaje_email").hide();
-    $("#input_asunto_email").hide();
-    $("#sendEmailRedactado").hide();
-    $("#sendWhatsappRedactado").show();
-    $("#div_tipo_envio_whatsapp").show();
-    $("#input_correos_adicionales_email").hide();
-    $("#input_whatsapp_adicionales_email").show();
-    $("#input_whatsapp_adicionales_email").show();
-    $("#textNotificacionesRedactar").html("Redactar whatsapp");
-    $("#id_nit_redactar_email").val('').trigger('change');
-    $("#id_zona_redactar_email").val('').trigger('change');
-
-    $("#notificacionesEmailRedactarModal").modal('show');
-});
-
-$(document).on('change', '#tipo_envio_whatsapp', function(){
-    if($(this).val() === 'general_media'){
-        $('#contenedor_archivos').show();
-    }else{
-        $('#contenedor_archivos').hide();
-    }
-});
-
-
-// contador caracteres whatsapp
-$(document).on('keyup', '#whatsapp_mensaje', function(){
-    let length = $(this).val().length;
-    $('#contador_whatsapp').text(length + ' caracteres');
-});
+$(document).on('click', '#sendEmailRedactado, #sendWhatsappRedactado', enviarRedactarEco);
 
 channelEmailGeneral.bind('notificaciones', function(data) {
     cargarSaldoEco();
     if (data.tipo == 'exito') {
-        let mensaje = `Total de facturas enviadas: ${data.total_envios}`;
-        agregarToast('exito', 'Email enviados', mensaje, true);
+        let mensaje = `Total enviados: ${data.total_envios}`;
+        agregarToast('exito', 'Envíos terminados', mensaje, true);
         if (data.message) agregarToast('error', 'Envíos sin salir', data.message);
     } else {
-        const errorMessage = data.message || 'Fallo al enviar emails';
-        agregarToast('error', 'Error emails', errorMessage, true);
+        const errorMessage = data.message || 'Falló el envío';
+        agregarToast('error', 'Error en el envío', errorMessage, true);
     }
 });

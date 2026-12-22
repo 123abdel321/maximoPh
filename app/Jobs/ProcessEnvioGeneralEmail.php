@@ -60,22 +60,17 @@ class ProcessEnvioGeneralEmail implements ShouldQueue
             $this->ecoToken = Entorno::where('nombre', 'eco_login')->first();
             $this->ecoToken = $this->ecoToken?->valor ?? null;
 
-            // Obtener los Nits basados en los filtros
+            // Solo copropietarios y residentes: nits con inmueble o con cuota extra / multa
+            // (en la zona elegida, si hay). Con algún correo en email, email_1 o email_2.
             $query = Nits::on('sam')
-                ->whereNotNull('email')
-                ->where('email', '!=', '');
+                ->whereIntegerInRaw('id', \App\Helpers\NitsFacturables::ids(!empty($this->request['id_zona']) ? (int) $this->request['id_zona'] : null))
+                ->where(function ($q) {
+                    $q->where('email', '!=', '')->orWhere('email_1', '!=', '')->orWhere('email_2', '!=', '');
+                });
 
             // Filtrar por NIT específico
             if (!empty($this->request['id_nit'])) {
                 $query->where('id', $this->request['id_nit']);
-            }
-
-            // Filtrar por zona
-            if (!empty($this->request['id_zona'])) {
-                $zona = Zonas::find($this->request['id_zona']);
-                if ($zona) {
-                    $query->where('apartamentos', 'LIKE', '%' . $zona->nombre . '%');
-                }
             }
 
             // Obtener los Nits

@@ -114,6 +114,53 @@ class EcoController extends Controller
         } 
     }
 
+    /**
+     * A cuántos les llega un mensaje redactado, con los mismos filtros del envío:
+     * copropietarios y residentes (con inmueble o cuota extra), de la zona o la persona elegida,
+     * que tengan correo / celular y no tengan las notificaciones apagadas.
+     */
+    public function destinatarios(Request $request)
+    {
+        $canal = $request->get('canal') === 'whatsapp' ? 'whatsapp' : 'email';
+        $idZona = $request->filled('id_zona') ? (int) $request->get('id_zona') : null;
+        $idNit = $request->filled('id_nit') ? (int) $request->get('id_nit') : null;
+
+        $ids = \App\Helpers\NitsFacturables::ids($idZona);
+        if ($idNit) $ids = in_array($idNit, $ids, true) ? [$idNit] : [];
+
+        $nits = \App\Models\Portafolio\Nits::whereIntegerInRaw('id', $ids)
+            ->get(['id', 'email', 'email_1', 'email_2', 'telefono_1', 'telefono_2']);
+
+        // Igual que los envíos: manda lo que diga el primer inmueble del nit
+        $apagados = DB::connection('max')->table('inmueble_nits')
+            ->whereIntegerInRaw('id_nit', $ids)
+            ->orderBy('id')
+            ->get(['id_nit', 'enviar_notificaciones_mail'])
+            ->unique('id_nit')
+            ->where('enviar_notificaciones_mail', 0)
+            ->pluck('id_nit')
+            ->flip();
+
+        $tieneContacto = $canal === 'email'
+            ? fn ($nit) => trim((string) $nit->email) !== '' || trim((string) $nit->email_1) !== '' || trim((string) $nit->email_2) !== ''
+            : fn ($nit) => trim((string) $nit->telefono_1) !== '' || trim((string) $nit->telefono_2) !== '';
+
+        $conContacto = $nits->filter($tieneContacto);
+        $reciben = $conContacto->reject(fn ($nit) => $apagados->has($nit->id));
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'canal' => $canal,
+                'copropietarios' => count($ids),
+                'reciben' => $reciben->count(),
+                'sin_contacto' => $nits->count() - $conContacto->count(),
+                'apagados' => $conContacto->count() - $reciben->count(),
+                'fuera' => $idNit && !$ids, // la persona elegida no tiene inmueble ni cuota extra
+            ],
+        ]);
+    }
+
     public function sendWhatsapp(Request $request)
     {
         try {

@@ -14,11 +14,21 @@ use Illuminate\Support\Facades\DB;
  */
 class NitsFacturables
 {
-    /** @return int[] */
-    public static function ids(): array
+    /**
+     * @param  int|null  $idZona  solo los que tienen un inmueble (o una cuota de un inmueble) en esa zona
+     * @return int[]
+     */
+    public static function ids(?int $idZona = null): array
     {
-        return DB::connection('max')->table('inmueble_nits')->whereNotNull('id_nit')->select('id_nit')
-            ->union(DB::connection('max')->table('cuotas_multas')->whereNotNull('id_nit')->select('id_nit'))
+        $enZona = fn ($query, $columna) => $query->when($idZona, fn ($q) => $q->whereIn(
+            $columna,
+            DB::connection('max')->table('inmuebles')->where('id_zona', $idZona)->select('id')
+        ));
+
+        $inmuebles = $enZona(DB::connection('max')->table('inmueble_nits')->whereNotNull('id_nit'), 'id_inmueble')->select('id_nit');
+        $cuotas = $enZona(DB::connection('max')->table('cuotas_multas')->whereNotNull('id_nit'), 'id_inmueble')->select('id_nit');
+
+        return $inmuebles->union($cuotas)
             ->pluck('id_nit')
             ->map(fn ($id) => (int) $id)
             ->unique()

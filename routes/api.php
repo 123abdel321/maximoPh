@@ -344,6 +344,7 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
         Route::controller(EcoController::class)->group(function () {
             Route::post('eco-register', 'register')->middleware('permission:entorno read');
             Route::post('whatsapp-send', 'sendWhatsapp')->middleware('permission:notificaciones whatsapp');
+            Route::get('notificaciones-destinatarios', 'destinatarios')->middleware('permission:notificaciones email|notificaciones whatsapp');
         });
         
         

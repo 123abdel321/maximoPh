@@ -89,22 +89,17 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
             $this->ecoToken = Entorno::where('nombre', 'eco_login')->first();
             $this->ecoToken = $this->ecoToken?->valor ?? null;
 
-            // Obtener los Nits basados en los filtros
+            // Solo copropietarios y residentes: nits con inmueble o con cuota extra / multa
+            // (en la zona elegida, si hay). Con algún celular en telefono_1 o telefono_2.
             $query = Nits::on('sam')
-                ->whereNotNull('telefono_1')
-                ->where('telefono_1', '!=', '');
+                ->whereIntegerInRaw('id', \App\Helpers\NitsFacturables::ids(!empty($this->request['id_zona']) ? (int) $this->request['id_zona'] : null))
+                ->where(function ($q) {
+                    $q->where('telefono_1', '!=', '')->orWhere('telefono_2', '!=', '');
+                });
 
             // Filtrar por NIT específico
             if (!empty($this->request['id_nit'])) {
                 $query->where('id', $this->request['id_nit']);
-            }
-
-            // Filtrar por zona
-            if (!empty($this->request['id_zona'])) {
-                $zona = Zonas::find($this->request['id_zona']);
-                if ($zona) {
-                    $query->where('apartamentos', 'LIKE', '%' . $zona->nombre . '%');
-                }
             }
 
             // Obtener los Nits
@@ -130,7 +125,7 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
 
                 $inmuebleNit = DB::connection('max')
                     ->table('inmueble_nits AS IN')
-                    ->where('IN.id_nit', $nit->id_nit)
+                    ->where('IN.id_nit', $nit->id)
                     ->first();
                 
                 if ($inmuebleNit && !$inmuebleNit->enviar_notificaciones_mail) continue;

@@ -455,7 +455,8 @@ class InmuebleController extends Controller
 
         if ($request->get("search")) {
             $search = $request->get("search");
-            $nits->orWhere('numero_documento', 'LIKE', '%' . $search . '%')
+            // Agrupado: si no, los orWhere se saltan el filtro de copropietarios
+            $nits->where(function ($nits) use ($search) { $nits->orWhere('numero_documento', 'LIKE', '%' . $search . '%')
                 ->orWhere('segundo_apellido', 'LIKE', '%' . $search . '%')
                 ->orWhere('primer_nombre', 'LIKE', '%' . $search . '%')
                 ->orWhere('otros_nombres', 'LIKE', '%' . $search . '%')
@@ -468,7 +469,12 @@ class InmuebleController extends Controller
                 ->orWhere(DB::raw("CONCAT_WS(' ',primer_nombre,primer_apellido,segundo_apellido)"), "like", "%" . $search . "%")
                 ->orWhere(DB::raw("CONCAT_WS(' ',primer_nombre,otros_nombres,primer_apellido,segundo_apellido)"), "like", "%" . $search . "%")
                 ->orWhere('primer_apellido', 'LIKE', '%' . $search . '%')
-                ->orWhere('apartamentos', 'LIKE', '%' . $search . '%');
+                ->orWhere('apartamentos', 'LIKE', '%' . $search . '%'); });
+        }
+
+        // Solo copropietarios y residentes (con inmueble o cuota extra): para redactar notificaciones
+        if ($request->boolean('facturables')) {
+            $nits->whereIntegerInRaw('id', \App\Helpers\NitsFacturables::ids());
         }
 
         return $nits->paginate(20);
