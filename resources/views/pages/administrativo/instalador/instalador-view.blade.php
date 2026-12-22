@@ -21,6 +21,22 @@
     .em .pv-datos > tbody > tr.actual > td { background: #f8fbff; }
     .em .pv-datos > tbody > tr.actual > td:first-child { box-shadow: inset 3px 0 0 var(--pv-azul) !important; }
     .em .pv-datos .acc .pv-btn + .pv-btn { margin-left: 4px; }
+
+    /* La pantalla nunca se desborda: si la tabla no cabe, se desplaza dentro de su tarjeta */
+    .em { max-width: 100%; min-width: 0; }
+    .em > .pv-caja { min-width: 0; overflow: hidden; }
+    .em .pv-tabla { max-width: 100%; overflow-x: auto; }
+    .em .em-empresa { min-width: 200px; }
+    /* Correos largos (y en mayúsculas) se parten en vez de ensanchar la columna */
+    .em .em-sub, .em .em-correo { overflow-wrap: anywhere; word-break: break-word; }
+    .em .pv-datos td:nth-child(3), .em .pv-datos td:nth-child(4) { min-width: 170px; max-width: 280px; }
+
+    /* Editar y Entrar siempre a la vista: la columna queda fija a la derecha */
+    .em .pv-datos { border-collapse: separate !important; border-spacing: 0; }
+    .em .pv-datos > * > tr > .acc { position: sticky; right: 0; z-index: 2; background: #fff; box-shadow: -8px 0 10px -8px #10182833 !important; }
+    .em .pv-datos > thead > tr > .acc { z-index: 3; background: var(--pv-suave) !important; }
+    .em .pv-datos > tbody > tr:hover > .acc { background: #fbfcfe; }
+    .em .pv-datos > tbody > tr.actual > .acc { background: #f8fbff; }
 </style>
 
 <div class="container-fluid py-2">
