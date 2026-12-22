@@ -66,7 +66,9 @@ class EcoController extends Controller
                 "name" => $empresa->nombre,
                 "email" => $empresa->correo,
                 "password" => $securePassword,
-                "password_confirmation" => $securePassword
+                "password_confirmation" => $securePassword,
+                // Si Portafolio ERP ya creó la cuenta con este correo, Eco entrega un token de esa misma cuenta
+                "reutilizar_cuenta" => true,
             ];
 
             $register = (new RegisterEco($data))->send();
