@@ -12,6 +12,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\Middleware\RateLimited;
 use App\Mail\GeneralEmail;
 use App\Helpers\Eco\SendEcoEmail;
 //MODEL
@@ -22,19 +23,32 @@ class SendSingleEmail implements ShouldQueue
 {
     use Batchable, Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public $tries = 3;
     public $timeout = 300;
     public $maxExceptions = 1;
+
+    /** Fallas temporales de Eco (5xx) que se toleran antes de rendirse */
+    private const REINTENTOS_ERROR = 3;
 
     public function __construct(
         public Empresa $empresa,
         public string $email,
         public array $emailData,
         public array $filterData,
-        public ?string $pdfPath = null,
+        public ?string $pdfPath,
         public string $ecoToken,
         public string $view
     ) {}
+
+    /** Un envío masivo puede esperar su turno: se reintenta durante horas en vez de fallar al tercer intento */
+    public function retryUntil(): \DateTimeInterface
+    {
+        return now()->addHours(12);
+    }
+
+    public function middleware(): array
+    {
+        return [new RateLimited("eco-envios")];
+    }
 
     public function handle()
     {
@@ -94,13 +108,8 @@ class SendSingleEmail implements ShouldQueue
             $this->revisarRespuesta($sendEcoEmail->setToken($this->ecoToken)->send());
     
         } catch (\Throwable $exception) {
-            Log::error('SendSingleEmail falló', [
-                'email' => $this->email,
-                'error' => $exception->getMessage(),
-                'line' => $exception->getLine(),
-                'pdf_path' => $this->pdfPath,
-            ]);
-            throw $exception; 
+            // failed() lo registra una sola vez
+            throw $exception;
         }
     }
 
@@ -112,9 +121,14 @@ class SendSingleEmail implements ShouldQueue
             return;
         }
 
-        $temporal = $respuesta->status === 429 || $respuesta->status >= 500;
-        if ($temporal && $this->attempts() < $this->tries) {
-            Log::warning('SendSingleEmail: Eco no aceptó el correo, se reintenta', ['email' => $this->email, 'motivo' => $motivo]);
+        // 429: Eco pide bajar el ritmo. Es esperado en envíos masivos, se reintenta sin registrar cada correo
+        if ($respuesta->status === 429) {
+            $this->release(60 + random_int(0, 60));
+            return;
+        }
+
+        if ($respuesta->status >= 500 && $this->attempts() < self::REINTENTOS_ERROR) {
+            Log::warning('SendSingleEmail: Eco no respondió bien, se reintenta', ['email' => $this->email, 'motivo' => $motivo]);
             $this->release(60);
             return;
         }

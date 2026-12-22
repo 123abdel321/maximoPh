@@ -45,6 +45,8 @@ return [
 
     'eco' => [
         'registro_clave' => env('ECO_REGISTRO_CLAVE'), // = REGISTRO_CLAVE de Eco
+        // Eco limita a 60 peticiones por minuto por cuenta: se deja margen
+        'envios_por_minuto' => env('ECO_ENVIOS_POR_MINUTO', 50),
     ],
 
 ];

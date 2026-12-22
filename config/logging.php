@@ -56,9 +56,10 @@ return [
         'discord' => [
             'driver' => 'custom',
             'via'    => MarvinLabs\DiscordLogger\Logger::class,
-            'level'  => 'debug',
+            'level'  => env('LOG_DISCORD_LEVEL', 'warning'),
             'url'    => env('LOG_DISCORD_WEBHOOK_URL'),
-            'ignore_exceptions' => env('LOG_DISCORD_IGNORE_EXCEPTIONS', false),
+            // Si Discord limita (429) o no responde, el log se pierde pero el proceso sigue
+            'ignore_exceptions' => env('LOG_DISCORD_IGNORE_EXCEPTIONS', true),
         ],
 
         'stack' => [

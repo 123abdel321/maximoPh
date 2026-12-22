@@ -28,6 +28,12 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Eco acepta 60 peticiones por minuto por cuenta: los correos masivos se dosifican por empresa para no chocar con ese límite
+        RateLimiter::for("eco-envios", function (object $job) {
+            return Limit::perMinute((int) config("services.eco.envios_por_minuto", 50))
+                ->by("eco-envios-" . ($job->empresa->id ?? "general"));
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')
