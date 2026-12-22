@@ -424,6 +424,8 @@ class FacturacionController extends Controller
     public function generarAsyncrona (Request $request)
     {
         try {
+            if ($ocupado = $this->facturacion2EnCurso()) return $ocupado;
+
             $id_usuario = request()->user()->id;
             $id_empresa = request()->user()->id_empresa;
             $has_empresa = request()->user()->has_empresa;
@@ -456,9 +458,22 @@ class FacturacionController extends Controller
         }
     }
 
+    /** La Facturación 2.0 está generando: la versión actual no debe tocar el periodo al mismo tiempo. */
+    private function facturacion2EnCurso()
+    {
+        $bloqueo = \App\Jobs\ProcessFacturacion2::bloqueo((int) request()->user()->id_empresa);
+        if ($bloqueo->get()) {
+            $bloqueo->release();
+            return null;
+        }
+        return response()->json(['success' => false, 'data' => [], 'message' => 'La Facturación 2.0 está generando este periodo. Espera a que termine.'], 422);
+    }
+
     public function generarGeneral ()
     {
         try {
+            if ($ocupado = $this->facturacion2EnCurso()) return $ocupado;
+
 
             ProcessFacturacionGeneral::dispatch(request()->user()->id, request()->user()->id_empresa);
 
@@ -481,6 +496,8 @@ class FacturacionController extends Controller
     public function generarGeneralDelete ()
     {
         try {
+            if ($ocupado = $this->facturacion2EnCurso()) return $ocupado;
+
 
             ProcessFacturacionGeneralDelete::dispatch(request()->user()->id, request()->user()->id_empresa);
 
@@ -503,6 +520,8 @@ class FacturacionController extends Controller
     public function generarGeneralCausar ()
     {
         try {
+            if ($ocupado = $this->facturacion2EnCurso()) return $ocupado;
+
 
             ProcessFacturacionGeneralCausar::dispatch(request()->user()->id, request()->user()->id_empresa);
 
@@ -1914,10 +1933,10 @@ class FacturacionController extends Controller
             [4,8]
         ))->actual()->get();
 
-        //VALIDAMOS QUE TENGA CUENTAS POR COBRAR
+        // Siempre se limpia: si no, un nit sin anticipos cruzaba los del nit anterior
+        $this->facturas = [];
         if (!count($extractos)) return 0;
 
-        $this->facturas = [];
         $totalAnticipos = 0;
 
         foreach ($extractos as $extracto) {

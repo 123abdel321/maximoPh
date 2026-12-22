@@ -536,12 +536,14 @@ class Documento
             }
         }
         
+        // Los documentos viven en sam: la transacción debe ser de esa conexión
+        $db = DB::connection((new DocumentosGeneral)->getConnectionName());
         $maxRetries = 3;
         // Bucle de reintento para manejar la concurrencia en la asignación del consecutivo
         for ($i = 0; $i < $maxRetries; $i++) {
             try {
                 // Iniciar la transacción para asegurar atomicidad
-                DB::beginTransaction(); 
+                $db->beginTransaction();
 
                 // 1. Determinar el consecutivo si es un reintento o si se debe generar
                 if ($this->shouldUpdateConsecutivo || $i > 0) {
@@ -561,11 +563,11 @@ class Documento
                     $this->updateConsecutivo($this->head['id_comprobante'], $this->head['consecutivo']);
                 }
 
-                DB::commit();
+                $db->commit();
                 return true;
 
             } catch (QueryException $e) {
-                DB::rollBack();
+                $db->rollBack();
                 
                 // Código de error 23000 es común para UNIQUE constraint violation en MySQL.
                 if ($e->getCode() == "23000" && $this->shouldUpdateConsecutivo && $i < $maxRetries - 1) { 
@@ -577,7 +579,7 @@ class Documento
                 return false;
                 
             } catch (Exception $e) {
-                DB::rollBack();
+                $db->rollBack();
                 $this->errors['documento'][] = "Error general al guardar: " . $e->getMessage();
                 return false;
             }

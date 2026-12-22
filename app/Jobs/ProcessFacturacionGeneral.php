@@ -683,10 +683,11 @@ class ProcessFacturacionGeneral implements ShouldQueue
             $id_nit,
             [4,8]
         ))->actual()->get();
-        //VALIDAMOS QUE TENGA CUENTAS POR COBRAR
+
+        // Siempre se limpia: si no, un nit sin anticipos cruzaba los del nit anterior
+        $this->facturas = [];
         if (!count($extractos)) return 0;
 
-        $this->facturas = [];
         $totalAnticipos = 0;
         
         foreach ($extractos as $extracto) {

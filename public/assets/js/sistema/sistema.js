@@ -99,6 +99,7 @@ const modulos = {
     'conceptofacturacion': 'tablas',
     'zona': 'tablas',
     'facturacion': 'operaciones',
+    'facturacion2': 'operaciones',
     'recibo': 'operaciones',
     'cuotasmultas': 'operaciones',
     'estadocuenta': 'administrativo',

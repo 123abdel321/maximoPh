@@ -46,14 +46,16 @@ class ProcessFacturacionGeneralCausar implements ShouldQueue
 
     public function handle()
     {
+        copyDBConnection('max', 'max');
+        setDBInConnection('max', $this->empresa->token_db_maximo);
+
+        copyDBConnection('sam', 'sam');
+        setDBInConnection('sam', $this->empresa->token_db_portafolio);
+
+        // Después de setDBInConnection: el purge descarta cualquier transacción abierta antes
         DB::connection('sam')->beginTransaction();
 
         try {
-            copyDBConnection('max', 'max');
-            setDBInConnection('max', $this->empresa->token_db_maximo);
-
-            copyDBConnection('sam', 'sam');
-            setDBInConnection('sam', $this->empresa->token_db_portafolio);
 
             $facturaQuery = Facturacion::with('detalle')
                 ->where('fecha_manual', $this->inicioMes . '-01');
@@ -73,7 +75,7 @@ class ProcessFacturacionGeneralCausar implements ShouldQueue
             ]));
 
         } catch (Exception $exception) {
-            DB::connection('sam')->rollBack();
+            if (DB::connection('sam')->transactionLevel()) DB::connection('sam')->rollBack();
 
             Log::error('ProcessFacturacionGeneralCausar falló', [
                 'message' => $exception->getMessage(),
@@ -157,7 +159,7 @@ class ProcessFacturacionGeneralCausar implements ShouldQueue
                 $facDocumento,
                 $primerItem->fecha_manual,
                 $consecutivo,
-                false
+                true // valida cuadre: un documento descuadrado detiene la causación
             );
 
             foreach ($grupo as $item) {
@@ -218,7 +220,8 @@ class ProcessFacturacionGeneralCausar implements ShouldQueue
                     'action' => 5
                 ]));
                 
-                throw new Exception("Error guardando DocumentosGeneral");
+                $errores = collect($documentoGeneral->getErrors())->flatten()->implode(' ');
+                throw new Exception("No se pudo causar la factura del nit {$primerItem->id_nit} ({$primerItem->documento_referencia}): {$errores}");
             }
 
             $comprobante->consecutivo_siguiente++;

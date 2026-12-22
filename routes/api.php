@@ -29,6 +29,7 @@ use App\Http\Controllers\Sistema\NovedadesController;
 use App\Http\Controllers\Sistema\VisitantesController;
 use App\Http\Controllers\Sistema\InmuebleNitController;
 use App\Http\Controllers\Sistema\FacturacionController;
+use App\Http\Controllers\Sistema\Facturacion2Controller;
 use App\Http\Controllers\Sistema\ImpuestosIvaController;
 use App\Http\Controllers\Sistema\CuotasMultasController;
 use App\Http\Controllers\Sistema\EstadoCuentaController;
@@ -163,6 +164,12 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
 
             Route::get('facturacion-email', 'email')->middleware('permission:facturaciones email');
             Route::get('facturacion-whatsapp', 'whatsapp')->middleware('permission:facturaciones whatsapp');
+        });
+        //FACTURACIÓN 2.0
+        Route::controller(Facturacion2Controller::class)->group(function () {
+            Route::get('facturacion2-preliquidacion', 'preliquidacion')->middleware('permission:facturacion read');
+            Route::post('facturacion2-generar', 'generar')->middleware('permission:facturacion create');
+            Route::post('facturacion2-confirmar', 'confirmar')->middleware('permission:facturacion create');
         });
         //IMPUESTOS IVA
         Route::controller(ImpuestosIvaController::class)->group(function () {

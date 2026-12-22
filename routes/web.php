@@ -22,6 +22,7 @@ use App\Http\Controllers\Sistema\InmuebleNitController;
 use App\Http\Controllers\Sistema\ConceptoFacturacionController;
 //OPERACIONES
 use App\Http\Controllers\Sistema\FacturacionController;
+use App\Http\Controllers\Sistema\Facturacion2Controller;
 use App\Http\Controllers\Sistema\CuotasMultasController;
 //ADMINISTRATIVO
 use App\Http\Controllers\Sistema\PqrsfController;
@@ -133,6 +134,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		Route::get('/recibo', [ReciboController::class, 'index'])->middleware('permission:recibo read');
 		Route::get('/pagotransferencia', [ReciboController::class, 'indexPagos'])->middleware('permission:pagotransferencia read');
 		Route::get('/facturacion', [FacturacionController::class, 'index'])->middleware('permission:facturacion read');
+		Route::get('/facturacion2', [Facturacion2Controller::class, 'index'])->middleware('permission:facturacion read');
 		Route::get('/facturacion-pdf', [FacturacionController::class, 'index'])->middleware('permission:facturacion read');
 		Route::get('/facturacion-show-pdf', [FacturacionController::class, 'showPdf']);
 		Route::get('/facturacion-multiple', [FacturacionController::class, 'showMultiplePdf'])->middleware('permission:facturaciones read');
