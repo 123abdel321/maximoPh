@@ -45,6 +45,16 @@ class SendSingleEmail implements ShouldQueue
         return now()->addHours(12);
     }
 
+    /**
+     * Minuto en que le toca salir al correo número $n de un envío masivo, para no superar
+     * el ritmo que acepta Eco. Así la cola no los toma y suelta una y otra vez.
+     */
+    public static function turno(int $n): \DateTimeInterface
+    {
+        $porMinuto = max(1, (int) config("services.eco.envios_por_minuto", 50));
+        return now()->addSeconds(intdiv($n, $porMinuto) * 60);
+    }
+
     public function middleware(): array
     {
         return [new RateLimited("eco-envios")];

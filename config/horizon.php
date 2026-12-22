@@ -208,8 +208,10 @@ return [
                 'connection' => 'redis',
                 'queue' => ['default', 'urgent'],
                 'balance' => 'auto',
-                'maxProcesses' => 10,
-                'minProcesses' => 2,
+                // La base (DigitalOcean 1 GB) admite 75 conexiones para Máximo y PortafolioERP juntos,
+                // y cada worker abre 3 o 4 (clientes, max, sam). No subir sin ampliar la base.
+                'maxProcesses' => 3,
+                'minProcesses' => 1,
                 'memory' => 128,
                 'tries' => 3,
                 'timeout' => 120,

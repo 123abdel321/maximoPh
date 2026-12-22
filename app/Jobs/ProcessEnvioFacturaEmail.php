@@ -35,6 +35,9 @@ use App\Models\Portafolio\DocumentosGeneral;
 // class ProcessEnvioFacturaEmail
 class ProcessEnvioFacturaEmail implements ShouldQueue
 {
+    /** Correos encolados en este envío: reparte su salida por minutos */
+    private int $encolados = 0;
+
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public $tries = 1;
@@ -176,7 +179,7 @@ class ProcessEnvioFacturaEmail implements ShouldQueue
                         $facturaPdf,
                         $ecoToken,
                         'emails.factura',
-                    );
+                    )->delay(SendSingleEmail::turno($this->encolados++));
                 }
             }
 

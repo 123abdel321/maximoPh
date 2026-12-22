@@ -16,6 +16,6 @@ php artisan config:cache
 
 # Los workers cargan el código al iniciar: se reinician para que tomen los cambios
 echo "🔁 Reiniciando workers de la cola..."
-php artisan queue:restart
+php artisan horizon:terminate
 
 echo "✅ Despliegue completado."

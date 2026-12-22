@@ -23,6 +23,9 @@ use App\Models\Sistema\InmuebleNit;
 
 class ProcessEnvioGeneralEmail implements ShouldQueue
 {
+    /** Correos encolados en este envío: reparte su salida por minutos */
+    private int $encolados = 0;
+
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public $tries = 3;
@@ -217,7 +220,7 @@ class ProcessEnvioGeneralEmail implements ShouldQueue
             $url_file,
             $this->ecoToken,
             'emails.general'
-        );
+        )->delay(SendSingleEmail::turno($this->encolados++));
     }
 
     public function failed($exception)
