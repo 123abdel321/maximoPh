@@ -1411,11 +1411,18 @@ $(document).on('click', '#redactarPrueba', function () {
                 </select>
                 <small><i class="fas fa-coins"></i> Cada mensaje de prueba gasta saldo como un envío normal.</small>
             </div>`,
+        // Dentro del modal de redactar: si queda afuera, Bootstrap le quita el foco y no deja escribir
+        target: document.getElementById('notificacionesEmailRedactarModal'),
         showCancelButton: true,
         confirmButtonText: 'Enviarme la prueba',
         cancelButtonText: 'Cancelar',
         reverseButtons: true,
         focusConfirm: false,
+        didOpen: () => {
+            const campo = document.getElementById('redactarPruebaDestino');
+            campo.focus();
+            campo.select();
+        },
         preConfirm: () => {
             let destino = $('#redactarPruebaDestino').val().trim();
             if (email) {
