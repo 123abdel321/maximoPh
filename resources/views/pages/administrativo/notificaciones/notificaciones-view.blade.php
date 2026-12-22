@@ -1,4 +1,4 @@
-<link href="{{ asset('assets/css/sistema/panel.css') }}?v={{ config('app.version') }}" rel="stylesheet" />
+<link href="/assets/css/sistema/panel.css?v={{ urlencode(config('app.version')) }}" rel="stylesheet" />
 <style>
     /* Notificaciones: lo que se envió por WhatsApp y correo a través de Eco */
     .nt .nt-saldos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin-bottom: 8px; }

@@ -47,47 +47,71 @@ class InstaladorController extends Controller
     public function generate (Request $request)
     {
         try {
-            $usuarioEmpresa = UsuarioEmpresa::where('id_usuario', request()->user()->id)
-                ->get();
-                
+            $usuario = $request->user();
             $draw = $request->get('draw');
-            $start = $request->get("start");
-            $rowperpage = $request->get("length");
+            $start = max((int) $request->get('start', 0), 0);
+            $rowperpage = min(max((int) $request->get('length', 20), 1), 100);
+            $buscar = trim((string) ($request->input('search.value') ?? $request->get('buscar', '')));
+            $estado = $request->get('estado');
 
-            $columnIndex_arr = $request->get('order');
-            $columnName_arr = $request->get('columns');
-            $order_arr = $request->get('order');
-            $search_arr = $request->get('search');
+            // Solo las columnas que usa la pantalla: los tokens de las bases no salen al navegador
+            $base = Empresa::query()
+                ->select([
+                    'id', 'estado', 'razon_social', 'nombre', 'nit', 'dv', 'correo', 'telefono', 'direccion',
+                    'logo', 'numero_unidades', 'valor_suscripcion_mensual', 'id_usuario_owner', 'created_at',
+                ])
+                ->when($usuario->rol_maximo != 1, function ($query) use ($usuario) {
+                    $query->whereIn('id', UsuarioEmpresa::where('id_usuario', $usuario->id)->pluck('id_empresa'));
+                });
 
-            $columnIndex = $columnIndex_arr[0]['column']; // Column index
-            $columnName = $columnName_arr[$columnIndex]['data']; // Column name
-            $columnSortOrder = $order_arr[0]['dir']; // asc or desc
-            $searchValue = $search_arr['value']; // Search value
+            // Cifras y conteos por estado: con la búsqueda, antes del filtro de estado
+            $conBusqueda = (clone $base)->when($buscar !== '', function ($query) use ($buscar) {
+                $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $buscar) . '%';
+                $query->where(function ($q) use ($like) {
+                    $q->where('razon_social', 'like', $like)
+                        ->orWhere('nombre', 'like', $like)
+                        ->orWhere('nit', 'like', $like)
+                        ->orWhere('correo', 'like', $like)
+                        ->orWhereHas('usuario', function ($u) use ($like) {
+                            $u->where('email', 'like', $like)->orWhere('firstname', 'like', $like);
+                        });
+                });
+            });
 
-            $empresas = Empresa::orderBy($columnName,$columnSortOrder)
-                ->with('usuario');
+            $porEstado = (clone $conBusqueda)->reorder()
+                ->select(DB::raw('estado, COUNT(*) AS total, SUM(numero_unidades) AS unidades, SUM(valor_suscripcion_mensual) AS mensualidad'))
+                ->groupBy('estado')
+                ->get()
+                ->keyBy('estado');
 
-            if (request()->user()->rol_maximo != 1) {
-                $idEmpresas = [];
-                
-                foreach ($usuarioEmpresa as $key => $empresa) {
-                    array_push($idEmpresas, $empresa->id_empresa);
-                }
-                
-                $empresas->whereIn('id', $idEmpresas);
-            }
+            $resumen = [
+                'total' => (int) $porEstado->sum('total'),
+                'unidades' => (float) $porEstado->sum('unidades'),
+                'mensualidad' => (float) $porEstado->sum('mensualidad'),
+                'estados' => $porEstado->map(fn ($fila) => (int) $fila->total),
+            ];
 
-            $empresasTotals = $empresas->get();
+            $filtradas = (clone $conBusqueda)
+                ->when($estado !== null && $estado !== '', fn ($query) => $query->where('estado', (int) $estado));
 
-            $empresasPaginate = $empresas->skip($start)
-                ->take($rowperpage);
+            $totalFiltradas = (clone $filtradas)->count();
+
+            // La empresa en la que está el usuario va primero
+            $empresas = $filtradas->with('usuario:id,firstname,lastname,email')
+                ->orderByRaw('id = ? DESC', [(int) $usuario->id_empresa])
+                ->orderBy('razon_social')
+                ->skip($start)
+                ->take($rowperpage)
+                ->get()
+                ->each(fn ($empresa) => $empresa->actual = $empresa->id == $usuario->id_empresa);
 
             return response()->json([
                 'success'=>	true,
                 'draw' => $draw,
-                'iTotalRecords' => $empresasTotals->count(),
-                'iTotalDisplayRecords' => $empresasTotals->count(),
-                'data' => $empresasPaginate->get(),
+                'iTotalRecords' => $resumen['total'],
+                'iTotalDisplayRecords' => $totalFiltradas,
+                'data' => $empresas,
+                'resumen' => $resumen,
                 'perPage' => $rowperpage,
                 'message'=> 'Empresas generadas con exito!'
             ]);

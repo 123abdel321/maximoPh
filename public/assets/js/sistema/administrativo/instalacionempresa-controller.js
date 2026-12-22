@@ -1,166 +1,228 @@
 var dataNit = null;
 var empresas_table = null;
+var estadoFiltroEmpresas = '';
+var buscarEmpresasTimer = null;
+
+// Estado de la empresa: [color del sello, texto]
+const ESTADOS_EMPRESA = {
+    0: ['', 'Inactiva'],
+    1: ['ok', 'Activa'],
+    2: ['ojo', 'Periodo de gracia'],
+    3: ['mal', 'Morosa'],
+    4: ['', 'Retirada'],
+    5: ['ojo', 'Pago pendiente'],
+};
+
+function emTexto(valor) {
+    return $('<i>').text(valor == null ? '' : valor).html().replace(/"/g, '&quot;');
+}
+
+function emNumero(valor, decimales = 0) {
+    return Number(valor || 0).toLocaleString('es-CO', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+}
+
+function logoEmpresa(row) {
+    if (row.logo) {
+        var url = row.logo.includes('http') ? row.logo : bucketUrl + row.logo;
+        return `<img class="em-logo" src="${emTexto(url)}" alt="" loading="lazy">`;
+    }
+    var iniciales = String(row.razon_social || row.nombre || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+    return `<span class="em-iniciales" aria-hidden="true">${emTexto(iniciales)}</span>`;
+}
 
 function instalacionempresaInit() {
+    estadoFiltroEmpresas = '';
+    var vacio = '<div class="pv-vacio"><i class="fas fa-building"></i><strong>No hay empresas para mostrar</strong>Prueba con otra búsqueda o quita el filtro.</div>';
+
     empresas_table = $('#empresasTable').DataTable({
-        pageLength: 15,
-        dom: 'Brtip',
+        pageLength: 20,
+        dom: 'r<"pv-tabla"t><"pv-pie"ip>',
         paging: true,
+        ordering: false,
+        autoWidth: false,
         responsive: false,
         processing: true,
         serverSide: true,
-        fixedHeader: true,
         deferLoading: 0,
-        initialLoad: false,
-        language: lenguajeDatatable,
-        sScrollX: "100%",
-        fixedColumns : {
-            left: 0,
-            right : 1,
-        },
-        ajax:  {
+        language: Object.assign({}, lenguajeDatatable, { sEmptyTable: vacio, sZeroRecords: vacio, emptyTable: vacio, zeroRecords: vacio }),
+        ajax: {
             type: "GET",
             headers: headers,
             url: base_url + 'empresas',
+            data: function (d) {
+                d.estado = estadoFiltroEmpresas;
+                d.search = { value: ($('#searchInputEmpresa').val() || '').trim() };
+                delete d.columns;
+            },
+            dataSrc: function (res) {
+                pintarResumenEmpresas(res.resumen);
+                return res.data || [];
+            },
+            error: function (err) {
+                $('#empresasTable_processing').hide();
+                agregarToast('error', 'No se pudieron cargar las empresas', (err.responseJSON && err.responseJSON.message) || 'Inténtalo de nuevo.');
+            },
+        },
+        createdRow: function (row, data) {
+            $(row).toggleClass('actual', !!data.actual);
         },
         columns: [
-            {"data": 'id',
-            render: function (row, type, data){
-                var urlImg = `logos_empresas/no-photo.jpg`;
-                var nameImg = 'none-img'
-                if (data.logo) {
-                    urlImg = data.logo;
-                    nameImg = data.logo;
-                }
-                return `<img
-                    style="height: 40px; border-radius: 10%; cursor: pointer;"
-                    onclick="mostrarEventoPorteria(${data.id})"
-                    src="${bucketUrl}${urlImg}"
-                    alt="${nameImg}"
-                />`;
-            }, className: 'dt-body-center'},
-            {"data":'razon_social'},
-            {"data":'nit'},
-            {"data": function (row, type, set){  
-                return row.correo;
-            }},
-            {"data": function (row, type, set){  
-                if (row.usuario) {
-                    return row.usuario.firstname;
-                }
-                return '';
-            }},
-            {"data": function (row, type, set){  
-                if (row.usuario) {
-                    return row.usuario.email;
-                }
-                return '';
-            }},
-            {"data":'valor_suscripcion_mensual', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right'},
             {
-                "data": function (row, type, set){
-                    var html = '<span id="editempresa_'+row.id+'" href="javascript:void(0)" class="btn badge bg-gradient-success edit-empresa" style="margin-bottom: 0rem !important; min-width: 50px;">Editar</span>&nbsp;';
-                    html+= '<span id="selectempresa_'+row.id+'" href="javascript:void(0)" class="btn badge bg-gradient-info select-empresa" style="margin-bottom: 0rem !important; min-width: 50px;">Seleccionar</span>&nbsp;';
-                    return html;
-                }
+                data: function (row) {
+                    var nit = row.nit ? `${row.nit}${row.dv !== null && row.dv !== undefined && row.dv !== '' ? '-' + row.dv : ''}` : '';
+                    return `<div class="em-empresa">${logoEmpresa(row)}<div>
+                        <span class="em-nombre">${emTexto(row.razon_social || row.nombre)}</span>
+                        <span class="em-sub">${nit ? 'NIT ' + emTexto(nit) : ''}</span>
+                    </div></div>`;
+                },
             },
-        ]
+            {
+                data: function (row) {
+                    var [color, texto] = ESTADOS_EMPRESA[row.estado] || ['', 'Desconocido'];
+                    var actual = row.actual ? ' <span class="pv-sello azul"><i class="fas fa-location-dot"></i> Estás aquí</span>' : '';
+                    return `<span class="pv-sello ${color}">${texto}</span>${actual}`;
+                },
+            },
+            {
+                data: function (row) {
+                    var html = '';
+                    if (row.correo) html += `<span class="em-sub" style="color: var(--pv-tinta)"><i class="fas fa-envelope"></i>${emTexto(row.correo)}</span>`;
+                    if (row.telefono) html += `<span class="em-sub"><i class="fas fa-phone"></i>${emTexto(row.telefono)}</span>`;
+                    return html || '<span class="pv-cero">Sin datos</span>';
+                },
+            },
+            {
+                data: function (row) {
+                    if (!row.usuario) return '<span class="pv-cero">Sin responsable</span>';
+                    var nombre = [row.usuario.firstname, row.usuario.lastname].filter(Boolean).join(' ');
+                    return `<span>${emTexto(nombre)}</span><span class="em-sub">${emTexto(row.usuario.email)}</span>`;
+                },
+            },
+            { data: (row) => emNumero(row.numero_unidades), className: 'der' },
+            { data: (row) => '$ ' + emNumero(row.valor_suscripcion_mensual), className: 'der' },
+            {
+                className: 'acc',
+                data: function (row) {
+                    var html = `<button type="button" class="pv-btn icono chico edit-empresa" data-id="${row.id}" title="Editar datos" aria-label="Editar datos"><i class="fas fa-pen"></i></button>`;
+                    if (!row.actual) html += `<button type="button" class="pv-btn chico select-empresa" data-id="${row.id}"><i class="fas fa-right-to-bracket"></i> Entrar</button>`;
+                    return html;
+                },
+            },
+        ],
     });
 
-    if (empresas_table) {
-        empresas_table.on('click', '.edit-empresa', function() {
+    empresas_table.on('click', '.edit-empresa', function () {
+        var data = getDataById($(this).data('id'), empresas_table);
+        if (!data) return;
+        clearFormularioEditEmpresa();
 
-            var id = this.id.split('_')[1];
-            var data = getDataById(id, empresas_table);
-            console.log('data: ',data);
-            clearFormularioEditEmpresa();
+        if (data.logo) {
+            var imagen = data.logo.includes(bucketUrl) ? data.logo : bucketUrl + data.logo;
+            $('#new_avatar_empresa_edit').attr('src', imagen).show();
+            $('#default_avatar_empresa_edit').hide();
+        } else {
+            $('#default_avatar_empresa_edit').show();
+            $('#new_avatar_empresa_edit').hide();
+        }
 
-            if (data.logo) {
-                imagen = data.logo;
-                if (!data.logo.includes(bucketUrl)) {
-                    imagen = bucketUrl + imagen;
-                }
+        var numero_unidades = parseFloat(data.numero_unidades) || 0;
+        var total_mensualidad = parseFloat(data.valor_suscripcion_mensual) || 0;
+        var valor_unidades = numero_unidades && total_mensualidad ? total_mensualidad / numero_unidades : 0;
 
-                $('#new_avatar_empresa_edit').attr('src', imagen);
-                $('#default_avatar_empresa_edit').hide();
-                $('#new_avatar_empresa_edit').show();
-            } else {
-                $('#default_avatar_empresa_edit').show();
-                $('#new_avatar_empresa_edit').hide();
+        $("#id_empresa_up").val(data.id);
+        $("#razon_social_empresa_edit").val(data.razon_social);
+        $("#nombre_completo_empresa_edit").val(data.nombre);
+        $("#nit_empresa_edit").val(data.nit);
+        $("#telefono_empresa_edit").val(data.telefono);
+        $("#direccion_empresa_edit").val(data.direccion);
+        $("#correo_empresa_edit").val(data.correo);
+        $("#numero_unidades_edit").val(new Intl.NumberFormat("ja-JP").format(numero_unidades));
+        $("#valor_unidades_edit").val(new Intl.NumberFormat("ja-JP").format(valor_unidades));
+        $("#total_mensualidad_edit").val(new Intl.NumberFormat("ja-JP").format(total_mensualidad));
+
+        $("#empresaEditFormModal").modal('show');
+    });
+
+    empresas_table.on('click', '.select-empresa', function () {
+        var data = getDataById($(this).data('id'), empresas_table);
+        if (!data) return;
+        var $boton = $(this).prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Entrando…');
+
+        $.ajax({
+            url: base_url + 'select-empresa',
+            method: 'POST',
+            data: JSON.stringify({ id_empresa: data.id }),
+            headers: headers,
+            dataType: 'json',
+        }).done((res) => {
+            if (!res.success) return;
+            localStorage.setItem("token_db_portafolio", res.token_db_portafolio);
+            localStorage.setItem("empresa_nombre", res.empresa.razon_social);
+            localStorage.setItem("notificacion_code", res.notificacion_code);
+            localStorage.setItem("notificacion_code_general", res.notificacion_code_general);
+            localStorage.setItem("fondo_sistema", res.fondo_sistema);
+            localStorage.setItem("empresa_logo", res.empresa.logo);
+
+            var itemMenuActiveIn = localStorage.getItem("item_active_menu");
+            if (!(itemMenuActiveIn == 0 || itemMenuActiveIn == 1 || itemMenuActiveIn == 2 || itemMenuActiveIn == 3)) {
+                localStorage.setItem("item_active_menu", 'contabilidad');
             }
 
-            var numero_unidades = parseFloat(data.numero_unidades) ?? 0;
-            var total_mensualidad = parseFloat(data.valor_suscripcion_mensual) ?? 0;
-            var valor_unidades = numero_unidades && total_mensualidad ? total_mensualidad / numero_unidades : 0;
-            
-            $("#id_empresa_up").val(data.id);
-            $("#razon_social_empresa_edit").val(data.razon_social);
-            $("#nombre_completo_empresa_edit").val(data.nombre);
-            $("#nit_empresa_edit").val(data.nit);
-            $("#telefono_empresa_edit").val(data.telefono);
-            $("#direccion_empresa_edit").val(data.direccion);
-            $("#correo_empresa_edit").val(data.correo);
-            $("#numero_unidades_edit").val(new Intl.NumberFormat("ja-JP").format(numero_unidades));
-            $("#valor_unidades_edit").val(new Intl.NumberFormat("ja-JP").format(valor_unidades));
-            $("#total_mensualidad_edit").val(new Intl.NumberFormat("ja-JP").format(total_mensualidad));
-
-            $("#empresaEditFormModal").modal('show');
+            agregarToast('exito', 'Empresa seleccionada', `Entrando a ${res.empresa.razon_social}…`, true);
+            location.reload();
+        }).fail((err) => {
+            $boton.prop('disabled', false).html('<i class="fas fa-right-to-bracket"></i> Entrar');
+            var mensaje = err.responseJSON && err.responseJSON.message;
+            agregarToast('error', 'No se pudo entrar', typeof mensaje === 'string' ? mensaje : arreglarMensajeError(mensaje || 'Inténtalo de nuevo.'));
         });
-
-        empresas_table.on('click', '.select-empresa', function() {
-
-            var id = this.id.split('_')[1];
-            var data = getDataById(id, empresas_table);
-            console.log('data selected: ',data);
-            
-            $.ajax({
-                url: base_url + 'select-empresa',
-                method: 'POST',
-                data: JSON.stringify({
-                    id_empresa: data.id
-                }),
-                headers: headers,
-                dataType: 'json',
-            }).done((res) => {
-                if(res.success){
-                    localStorage.setItem("token_db_portafolio", res.token_db_portafolio);
-                    localStorage.setItem("empresa_nombre", res.empresa.razon_social);
-                    localStorage.setItem("notificacion_code", res.notificacion_code);
-                    localStorage.setItem("notificacion_code_general", res.notificacion_code_general);
-                    localStorage.setItem("fondo_sistema", res.fondo_sistema);
-                    localStorage.setItem("empresa_logo", res.empresa.logo);                    
-
-                    var itemMenuActiveIn = localStorage.getItem("item_active_menu");
-                    if (itemMenuActiveIn == 0 || itemMenuActiveIn == 1 || itemMenuActiveIn == 2 || itemMenuActiveIn == 3) {
-                    } else {
-                        localStorage.setItem("item_active_menu", 'contabilidad');
-                    }
-
-                    agregarToast('exito', 'Empresa seleccionada', 'Empresa seleccionada con exito!', true);
-                    location.reload();
-                }
-            }).fail((err) => {
-                var errorsMsg = "";
-                var mensaje = err.responseJSON.message;
-                if(typeof mensaje  === 'object' || Array.isArray(mensaje)){
-                    for (field in mensaje) {
-                        var errores = mensaje[field];
-                        for (campo in errores) {
-                            errorsMsg += "- "+errores[campo]+" <br>";
-                        }
-                    };
-                } else {
-                    errorsMsg = mensaje
-                }
-                agregarToast('error', 'Creación errada', errorsMsg);
-            });
-        });
-    }
+    });
 
     empresas_table.ajax.reload();
 
     document.getElementById('razon_social_empresa_nueva').removeEventListener('input', soloLetras);
     document.getElementById('razon_social_empresa_nueva').addEventListener('input', soloLetras);
+}
+
+function pintarResumenEmpresas(resumen) {
+    if (!resumen) return;
+    var estados = resumen.estados || {};
+    var $cifras = $('#empresasCifras');
+    $cifras.find('[data-cifra=total]').text(emNumero(resumen.total));
+    $cifras.find('[data-cifra=activas]').text(emNumero(estados[1] || 0));
+    $cifras.find('[data-cifra=unidades]').text(emNumero(resumen.unidades));
+    $cifras.find('[data-cifra=mensualidad]').text('$ ' + emNumero(resumen.mensualidad));
+
+    // Solo se muestran los estados que tienen empresas (y el elegido, para poder quitarlo)
+    $('#empresasFiltros [data-conteo=todas]').text(emNumero(resumen.total));
+    $('#empresasFiltros button[data-estado!=""]').each(function () {
+        var estado = String($(this).data('estado'));
+        var n = estados[estado] || 0;
+        $(this).find('b').text(emNumero(n));
+        $(this).prop('hidden', n === 0 && estado !== estadoFiltroEmpresas);
+    });
+}
+
+function recargarEmpresas() {
+    if (empresas_table) empresas_table.ajax.reload();
+}
+
+// Filtros: estado y búsqueda (mientras se escribe, con una pausa)
+$(document).on('click', '#empresasFiltros button', function () {
+    estadoFiltroEmpresas = String($(this).data('estado') ?? '');
+    $('#empresasFiltros button').each(function () {
+        $(this).attr('aria-pressed', String(String($(this).data('estado') ?? '') === estadoFiltroEmpresas));
+    });
+    recargarEmpresas();
+});
+
+$(document).on('input', '#empresasMaximo #searchInputEmpresa', function () {
+    clearTimeout(buscarEmpresasTimer);
+    buscarEmpresasTimer = setTimeout(recargarEmpresas, 350);
+});
+
+// Lo llamaba el buscador anterior: se deja por si queda en caché una vista vieja
+function searchEmpresas(event) {
+    if (event && event.key === 'Enter') recargarEmpresas();
 }
 
 $(document).on('click', '#generateNuevaEmpresa', function () {
@@ -211,6 +273,12 @@ $(document).on('change', '#file_rut_empresa', function () {
     };
 });
 
+function mensajeRespuestaEmpresa(data) {
+    var mensaje = data && (data.message || data.errors);
+    if (!mensaje) return 'Inténtalo de nuevo.';
+    return typeof mensaje === 'string' ? mensaje : arreglarMensajeError(mensaje);
+}
+
 $(document).on('submit', '#containner-instalacionempresa #form-empresa-create', function(e) {
     e.preventDefault();
 
@@ -235,7 +303,11 @@ $(document).on('submit', '#containner-instalacionempresa #form-empresa-create', 
         $('#saveEmpresa').show();
         $('#saveEmpresaLoading').hide();
 
-        agregarToast('exito', 'Instalacion completada', 'Instalacion completada con exito!');
+        if (res.currentTarget.status >= 400 || responseData.success === false) {
+            agregarToast('error', 'No se pudo crear la empresa', mensajeRespuestaEmpresa(responseData));
+            return;
+        }
+        agregarToast('exito', 'Instalación completada', 'La empresa quedó creada.');
         
         $("#empresaFormModal").modal('hide');
 
@@ -271,7 +343,11 @@ $(document).on('submit', '#containner-instalacionempresa #form-empresa-update', 
         $('#updateEmpresa').show();
         $('#updateEmpresaLoading').hide();
 
-        agregarToast('exito', 'Actualización completada', 'Actualización completada con exito!');
+        if (res.currentTarget.status >= 400 || responseData.success === false) {
+            agregarToast('error', 'No se pudo actualizar', mensajeRespuestaEmpresa(responseData));
+            return;
+        }
+        agregarToast('exito', 'Empresa actualizada', 'Los datos quedaron guardados.');
         
         $("#empresaEditFormModal").modal('hide');
 
