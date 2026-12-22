@@ -3,7 +3,12 @@
 namespace App\Providers;
 
 use App\Observers\MessageObserver;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobReleasedAfterException;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Database\Eloquent\Relations\Relation;
 //MODELS SISTEMA
@@ -46,5 +51,19 @@ class AppServiceProvider extends ServiceProvider
     {
         Schema::defaultStringLength(191);
         Message::observe(MessageObserver::class);
+
+        // Los workers viven días: si no cierran sus conexiones (clientes, max, sam...) quedan abiertas
+        // sin uso y MySQL llega a "Too many connections". Se cierran al terminar cada job.
+        Event::listen([JobProcessed::class, JobFailed::class, JobReleasedAfterException::class], function ($event) {
+            // En sync el job corre dentro de la petición web: cerrar ahí rompería sus transacciones
+            if ($event->connectionName === "sync") {
+                return;
+            }
+            foreach (array_keys(DB::getConnections()) as $nombre) {
+                if (DB::connection($nombre)->transactionLevel() === 0) {
+                    DB::disconnect($nombre);
+                }
+            }
+        });
     }
 }

@@ -14,4 +14,8 @@ php artisan optimize:clear
 echo "📦 Generando config:cache..."
 php artisan config:cache
 
+# Los workers cargan el código al iniciar: se reinician para que tomen los cambios
+echo "🔁 Reiniciando workers de la cola..."
+php artisan queue:restart
+
 echo "✅ Despliegue completado."
