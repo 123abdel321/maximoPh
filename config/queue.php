@@ -66,7 +66,10 @@ return [
             'driver' => 'redis',
             'connection' => 'default',
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => 90,
+            // Debe ser mayor que el job más largo (ProcessFacturacion2 e importar recibos: 3600 s).
+            // Con 90, Redis entregaba a otro worker un job que seguía corriendo: se duplicaba
+            // (PDF, facturación, envíos) y terminaba en "attempted too many times".
+            'retry_after' => 3700,
             'block_for' => null,
             'after_commit' => false,
         ],
