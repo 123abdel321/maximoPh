@@ -1,282 +1,181 @@
 var facturaiones_table = null;
 var $comboPeriodoFacturaciones = null;
+var filtroRapidoFacturaciones = '';
+var buscarFacturacionesTimer = null;
 let channelEmailNofiticacion = pusher.subscribe('facturacion-email-'+localStorage.getItem("notificacion_code"));
 let channelFacturaNofiticacion = pusher.subscribe('facturacion-factura-'+localStorage.getItem("notificacion_code"));
 
+/* ---------- Ayudas ---------- */
+
+function fcTexto(valor) {
+    return $('<i>').text(valor == null ? '' : valor).html().replace(/"/g, '&quot;');
+}
+
+function fcNumero(valor) {
+    return Number(valor || 0).toLocaleString('es-CO');
+}
+
+function fcMonto(valor) {
+    return (parseFloat(valor) || 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Celda de dinero: los ceros atenuados para que resalten los valores. */
+function fcCelda(valor) {
+    return parseFloat(valor) ? fcMonto(valor) : '<span class="fc-cero">0,00</span>';
+}
+
+function fcError(err, porDefecto) {
+    var res = err && err.responseJSON;
+    if (res && res.message) return typeof res.message === 'string' ? res.message : arreglarMensajeError(res.message);
+    return porDefecto || 'Inténtalo de nuevo.';
+}
+
+function filtrosFacturaciones() {
+    return {
+        factura_fisica: $("#nit_fisica_facturaciones").is(':checked') ? '1' : '',
+        periodo: formatoFechaFacturacion(),
+        id_nit: $("#id_nit_facturaciones").val() || '',
+        id_zona: $("#id_zona_facturaciones").val() || '',
+    };
+}
+
+function opcionesSelect2Facturaciones(placeholder, url) {
+    return {
+        theme: 'bootstrap-5',
+        delay: 250,
+        placeholder: placeholder,
+        allowClear: true,
+        language: {
+            noResults: () => "No hay resultado",
+            searching: () => "Buscando..",
+            inputTooShort: () => "Por favor introduce 1 o más caracteres",
+        },
+        ajax: {
+            url: url,
+            headers: headers,
+            dataType: 'json',
+            data: (params) => ({ search: params.term }),
+            processResults: (data) => ({ results: data.data }),
+        }
+    };
+}
+
+/* ---------- Inicio ---------- */
+
 function facturacionesInit() {
+    filtroRapidoFacturaciones = '';
 
     facturaiones_table = $('#FacturacionesInformeTable').DataTable({
-        pageLength: 15,
-        dom: 'Brtip',
+        pageLength: 20,
+        dom: 'rt<"fc-pie"ip>',
         paging: true,
+        ordering: false,
         responsive: false,
         processing: true,
         serverSide: true,
-        fixedHeader: true,
         deferLoading: 0,
-        initialLoad: false,
-        language: lenguajeDatatable,
-        sScrollX: "100%",
-        fixedColumns : {
-            left: 0,
-            right : 1,
-        },
-        ajax:  {
+        language: Object.assign({}, lenguajeDatatable, {
+            processing: '<i class="fas fa-spinner fa-spin"></i> Cargando…',
+            emptyTable: '<div class="fc-vacio"><i class="fas fa-building"></i><strong>No hay copropietarios para mostrar</strong>Solo aparecen los terceros con inmueble o cuota extra que tengan movimientos.</div>',
+            zeroRecords: '<div class="fc-vacio"><i class="fas fa-magnifying-glass"></i><strong>Nada coincide</strong>Prueba con otra búsqueda o quita el filtro.</div>',
+        }),
+        ajax: {
             type: "GET",
             headers: headers,
             url: base_url + 'facturaciones',
-            data: function ( d ) {
-                d.periodo = formatoFechaFacturacion();
-                d.id_nit = $("#id_nit_facturaciones").val();
-                d.id_zona = $("#id_zona_facturaciones").val();
-                d.factura_fisica = $("input[type='checkbox']#nit_fisica_facturaciones").is(':checked') ? '1' : ''
-            }
+            data: function (d) {
+                Object.assign(d, filtrosFacturaciones());
+                d.filtro = filtroRapidoFacturaciones;
+                d.search = { value: $('#buscar_facturaciones').val() || '' };
+                delete d.columns;
+            },
+            dataSrc: function (res) {
+                pintarResumenFacturaciones(res.resumen);
+                return res.data || [];
+            },
+            error: function (err) {
+                $('#FacturacionesInformeTable_processing').hide();
+                agregarToast('error', 'No se pudo cargar', fcError(err));
+            },
         },
         columns: [
-            { data: 'apartamentos'},
-            { data: 'nombre_nit'},
-            { data:'numero_documento'},
-            { data: 'saldo_anterior', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right' },
-            { data: 'total_facturas', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right' },
-            { data: 'total_abono', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right' },
-            { data: 'saldo_final', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right' },
-            { data: 'email'},
-            { data: 'telefono_1'},
             {
-                "data": function (row, type, set){
-                    var html = ``;
-                    html+= `
-                        <span
-                            id="imprimirfacturaciones_${row.id_nit}"
-                            href="javascript:void(0)"
-                            class="btn badge bg-gradient-success imprimir-facturaciones"
-                            style="margin-bottom: 0rem !important; min-width: 50px; background-image: linear-gradient(310deg, #CC2229 0%, #CC2229 100%);"
-                        >
-                            <i class="fa-solid fa-file-pdf"></i>&nbsp;&nbsp;
-                            Imprimir
-                        </span>&nbsp;`;
-                    html+= `
-                        <span
-                            id="imprimirpazysalvo_${row.id_nit}"
-                            href="javascript:void(0)"
-                            class="btn badge bg-gradient-info imprimir-pazysalvo"
-                            style="margin-bottom: 0rem !important; min-width: 50px; background-image: linear-gradient(310deg, #15a5af 0%, #15a5af 100%);"
-                        >
-                            <i class="fa-solid fa-file-circle-check"></i>&nbsp;&nbsp;
-                            Paz y Salvo
-                        </span>&nbsp;`;
-                    if (tieneTokenEco && enviar_facturas) html+= `
-                        <span
-                            id="enviarfacturaciones_${row.id}"
-                            href="javascript:void(0)"
-                            class="btn badge bg-gradient-dark enviar-facturaciones"
-                            style="margin-bottom: 0rem !important; min-width: 50px;"
-                        >
-                            <i class="fas fa-envelope"></i>&nbsp;&nbsp;
-                            Enviar Email
-                        </span>&nbsp;`;
-                    if (tieneTokenEco && whatsapp_facturas && (row.telefono_1 || row.telefono_2)) html+= `
-                        <span 
-                            id="whatsappfacturaciones_${row.id}"
-                            href="javascript:void(0)"
-                            class="btn badge bg-gradient-dark whatsapp-facturaciones"
-                            style="margin-bottom: 0rem !important; min-width: 50px; background-image: linear-gradient(310deg, #25d366 0%, #25d366 100%);"
-                        >
-                            <i class="fa-brands fa-whatsapp"></i>&nbsp;
-                            Enviar Whatsapp
-                        </span>
-
-                        <span 
-                            id="whatsappfacturacionesloading_${row.id}"
-                            class="badge bg-gradient-dark"
-                            style="margin-bottom: 0rem !important; min-width: 50px; background-image: linear-gradient(310deg, #25d366 0%, #25d366 100%); display: none;"
-                        >
-                            <b style="opacity: 0.3; text-transform: math-auto;">Enviar Whatsapp</b>
-                            <i style="position: absolute; color: white; font-size: 15px; margin-left: -47px; margin-top: -2px;" class="fas fa-spinner fa-spin"></i>
-                        </span>
-                        `;
+                className: 'c-ubicacion',
+                data: (row) => row.apartamentos ? fcTexto(row.apartamentos) : '<span class="fc-cero">Sin inmueble</span>',
+            },
+            {
+                data: (row) => {
+                    var marcas = [];
+                    if (row.inmuebles) marcas.push(`<span class="fc-sello azul"><i class="fas fa-building"></i> ${row.inmuebles === 1 ? '1 inmueble' : row.inmuebles + ' inmuebles'}</span>`);
+                    if (row.cuotas_extras) marcas.push(`<span class="fc-sello ojo"><i class="fas fa-receipt"></i> ${row.cuotas_extras === 1 ? '1 cuota extra' : row.cuotas_extras + ' cuotas extras'}</span>`);
+                    return `<span class="fc-nombre">${fcTexto(row.nombre_nit || 'Sin nombre')}</span>
+                        <span class="fc-sub">${fcTexto(row.numero_documento || '')}</span>
+                        ${marcas.length ? `<span class="fc-marcas">${marcas.join('')}</span>` : ''}`;
+                },
+            },
+            { data: (row) => fcCelda(row.saldo_anterior), className: 'der' },
+            { data: (row) => fcCelda(row.total_facturas), className: 'der' },
+            { data: (row) => fcCelda(row.total_abono), className: 'der' },
+            {
+                className: 'der',
+                data: (row) => {
+                    var saldo = parseFloat(row.saldo_final) || 0;
+                    if (saldo > 0.009) return `<span class="mal">${fcMonto(saldo)}</span>`;
+                    if (saldo < -0.009) return `<span class="ok" title="Saldo a favor">${fcMonto(saldo)}</span><span class="fc-sub">a favor</span>`;
+                    return '<span class="ok"><i class="fas fa-check"></i> Al día</span>';
+                },
+            },
+            {
+                data: (row) => {
+                    var correo = [row.email, row.email_1, row.email_2].find((c) => c && String(c).trim());
+                    var celular = [row.telefono_1, row.telefono_2].find((t) => t && String(t).trim());
+                    return (correo
+                            ? `<span class="fc-contacto" title="${fcTexto(correo)}"><i class="fas fa-envelope"></i>${fcTexto(correo)}</span>`
+                            : '<span class="fc-contacto falta"><i class="fas fa-envelope"></i>Sin correo</span>')
+                        + (celular
+                            ? `<span class="fc-contacto"><i class="fas fa-phone"></i>${fcTexto(celular)}</span>`
+                            : '<span class="fc-contacto falta"><i class="fas fa-phone"></i>Sin celular</span>');
+                },
+            },
+            {
+                className: 'acc',
+                data: (row) => {
+                    var tieneCorreo = [row.email, row.email_1, row.email_2].some((c) => c && String(c).trim());
+                    var tieneCelular = [row.telefono_1, row.telefono_2].some((t) => t && String(t).trim());
+                    var html = `<button type="button" class="fc-btn icono imprimir-facturaciones" data-id="${row.id_nit}" title="Ver factura en PDF" aria-label="Ver factura en PDF"><i class="fa-solid fa-file-pdf"></i></button>`;
+                    html += `<button type="button" class="fc-btn icono imprimir-pazysalvo" data-id="${row.id_nit}" title="Paz y salvo" aria-label="Paz y salvo"><i class="fa-solid fa-file-circle-check"></i></button>`;
+                    if (tieneTokenEco && enviar_facturas) {
+                        html += `<button type="button" class="fc-btn icono enviar-facturaciones" data-id="${row.id}" title="${tieneCorreo ? 'Enviar por correo' : 'No tiene correo'}" aria-label="Enviar por correo" ${tieneCorreo ? '' : 'disabled'}><i class="fas fa-envelope"></i></button>`;
+                    }
+                    if (tieneTokenEco && whatsapp_facturas) {
+                        html += `<button type="button" class="fc-btn icono whatsapp-facturaciones" data-id="${row.id}" title="${tieneCelular ? 'Enviar por WhatsApp' : 'No tiene celular'}" aria-label="Enviar por WhatsApp" ${tieneCelular ? '' : 'disabled'}><i class="fa-brands fa-whatsapp"></i></button>`;
+                    }
                     return html;
-                }
+                },
             },
-        ]
+        ],
     });
 
-    if (facturaiones_table) {
-        facturaiones_table.on('click', '.imprimir-facturaciones', function() {
-            var id_nit = this.id.split('_')[1];
-            window.open("/facturacion-show-pdf?id_nit="+id_nit+"&periodo="+formatoFechaFacturacion(), "_blank");
-        });
-
-        facturaiones_table.on('click', '.imprimir-pazysalvo', function() {
-            var id_nit = this.id.split('_')[1];
-            window.open("/paz-y-salvo-nit?id_nit="+id_nit+"&periodo="+formatoFechaFacturacion(), "_blank");
-        });
-        
-        facturaiones_table.on('click', '.enviar-facturaciones', function() {
-
-            var id = this.id.split('_')[1];
-
-            var data = getDataById(id, facturaiones_table);
-
-            let emailData = {
-                factura_fisica: '',
-                periodo: formatoFechaFacturacion(),
-                id_nit: data.id_nit
-            }
-        
-            Swal.fire({
-                title: 'Enviar factura?',
-                text: "Desea enviar la factura a "+data.nombre_nit+"?",
-                type: 'warning',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Enviar facturas!',
-                reverseButtons: true,
-            }).then((result) => {
-                if (result.value){
-                    $("#enviarEmailFacturas").hide();
-                    $("#enviarEmailFacturasLoading").show();
-                    $.ajax({
-                        url: base_url + 'facturacion-email',
-                        method: 'GET',
-                        data: emailData,
-                        headers: headers,
-                        dataType: 'json',
-                    }).done((res) => {
-                        $("#enviarEmailFacturas").show();
-                        $("#enviarEmailFacturasLoading").hide();
-                        
-                        agregarToast('info', 'Enviando email', 'Se notificará cuando se hayan enviado las facturas!', true);
-                    }).fail((err) => {
-                        var mensaje = err.responseJSON.message;
-                        var errorsMsg = arreglarMensajeError(mensaje);
-                        agregarToast('error', 'Creación errada', errorsMsg);
-                    });
-                }
-            })
-        });
-
-        facturaiones_table.on('click', '.whatsapp-facturaciones', function() {
-
-            var id = this.id.split('_')[1];
-
-            var data = getDataById(id, facturaiones_table);
-
-            let whatsappData = {
-                factura_fisica: '',
-                periodo: formatoFechaFacturacion(),
-                id_nit: data.id_nit
-            }
-
-            Swal.fire({
-                title: 'Enviar factura a whatsapp?',
-                text: "Desea enviar la factura a "+data.nombre_nit+"?",
-                type: 'warning',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Enviar facturas!',
-                reverseButtons: true,
-            }).then((result) => {
-                if (result.value){
-
-                    $("#whatsappfacturaciones_"+id).hide();
-                    $("#whatsappfacturacionesloading_"+id).show();
-                    
-                    $.ajax({
-                        url: base_url + 'facturacion-whatsapp',
-                        method: 'GET',
-                        data: whatsappData,
-                        headers: headers,
-                        dataType: 'json',
-                    }).done((res) => {
-                        $("#whatsappfacturaciones_"+id).show();
-                        $("#whatsappfacturacionesloading_"+id).hide();
-                    
-                    }).fail((err) => {
-
-                        $("#whatsappfacturaciones_"+id).show();
-                        $("#whatsappfacturacionesloading_"+id).hide();
-
-                        var mensaje = err.responseJSON.message;
-                        var errorsMsg = arreglarMensajeError(mensaje);
-                        agregarToast('error', 'Creación errada', errorsMsg);
-                    });
-                }
-            })
-        });
-    }
-    
-    $('#id_nit_facturaciones').select2({
-        theme: 'bootstrap-5',
-        delay: 250,
-        placeholder: "Seleccione un nit",
-        allowClear: true,
-        language: {
-            noResults: function() {
-                return "No hay resultado";        
-            },
-            searching: function() {
-                return "Buscando..";
-            },
-            inputTooShort: function () {
-                return "Por favor introduce 1 o más caracteres";
-            }
-        },
-        ajax: {
-            url: 'api/inmueble-combo',
-            headers: headers,
-            dataType: 'json',
-            data: function (params) {
-                var query = {
-                    search: params.term
-                }
-                return query;
-            },
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            },
-        }
+    facturaiones_table.on('click', '.imprimir-facturaciones', function () {
+        window.open("/facturacion-show-pdf?id_nit=" + $(this).data('id') + "&periodo=" + formatoFechaFacturacion(), "_blank");
     });
 
-    $('#id_zona_facturaciones').select2({
-        theme: 'bootstrap-5',
-        delay: 250,
-        placeholder: "Seleccione una zona",
-        allowClear: true,
-        language: {
-            noResults: function() {
-                return "No hay resultado";        
-            },
-            searching: function() {
-                return "Buscando..";
-            },
-            inputTooShort: function () {
-                return "Por favor introduce 1 o más caracteres";
-            }
-        },
-        ajax: {
-            url: 'api/zona-combo',
-            headers: headers,
-            dataType: 'json',
-            data: function (params) {
-                var query = {
-                    search: params.term
-                }
-                return query;
-            },
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            },
-        }
+    facturaiones_table.on('click', '.imprimir-pazysalvo', function () {
+        window.open("/paz-y-salvo-nit?id_nit=" + $(this).data('id') + "&periodo=" + formatoFechaFacturacion(), "_blank");
     });
+
+    facturaiones_table.on('click', '.enviar-facturaciones', function () {
+        var data = getDataById($(this).data('id'), facturaiones_table);
+        if (data) enviarUnaFacturacion('email', data, $(this));
+    });
+
+    facturaiones_table.on('click', '.whatsapp-facturaciones', function () {
+        var data = getDataById($(this).data('id'), facturaiones_table);
+        if (data) enviarUnaFacturacion('whatsapp', data, $(this));
+    });
+
+    $('#id_nit_facturaciones').select2(opcionesSelect2Facturaciones('Todos', 'api/inmueble-combo'));
+    $('#id_zona_facturaciones').select2(opcionesSelect2Facturaciones('Todas', 'api/zona-combo'));
 
     $comboPeriodoFacturaciones = $('#periodo_facturaciones').select2({
         theme: 'bootstrap-5',
@@ -286,249 +185,330 @@ function facturacionesInit() {
             url: base_url + 'periodo-facturacion-combo',
             headers: headers,
             dataType: 'json',
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            }
+            processResults: (data) => ({ results: data.data }),
         }
     });
 
     if (periodo_facturaciones) {
-        var dataPeriodo = {
-            id: periodo_facturaciones.id,
-            text: periodo_facturaciones.text
-        };
-        var newOption = new Option(dataPeriodo.text, dataPeriodo.id, false, false);
+        var newOption = new Option(periodo_facturaciones.text, periodo_facturaciones.id, true, true);
         $comboPeriodoFacturaciones.append(newOption).trigger('change');
-        $comboPeriodoFacturaciones.val(dataPeriodo.id).trigger('change');
     }
 
+    if (periodo_facturaciones) {
+        facturaiones_table.ajax.reload();
+    } else {
+        pintarResumenFacturaciones(null);
+    }
+
+    $("#periodo_facturaciones, #id_nit_facturaciones, #id_zona_facturaciones, #nit_fisica_facturaciones").on('change', function () {
+        recargarFacturaciones();
+    });
+
+    cargarEnviosFacturaciones();
+}
+
+function recargarFacturaciones() {
+    if (!facturaiones_table || !$("#periodo_facturaciones").val()) return;
     facturaiones_table.ajax.reload();
+}
 
-    $("#periodo_facturaciones").on('change', function(event) {
-        facturaiones_table.ajax.reload();
+/* ---------- Cifras, avisos y filtros rápidos ---------- */
+
+function pintarResumenFacturaciones(resumen) {
+    var $cifras = $('#facturacionesCifras');
+    if (!resumen) {
+        $cifras.find('[data-cifra]').text('—').removeClass('mal ok');
+        $('#facturacionesAvisos').empty();
+        $('#facturacionesFiltros [data-conteo]').text('');
+        return;
+    }
+
+    $cifras.find('[data-cifra=nits]').text(fcNumero(resumen.nits));
+    ['saldo_anterior', 'total_facturas', 'total_abono', 'saldo_final'].forEach((clave) => {
+        $cifras.find(`[data-cifra=${clave}]`).text('$ ' + fcMonto(resumen[clave]));
     });
-    
-    $("#id_nit_facturaciones").on('change', function(event) {
-        facturaiones_table.ajax.reload();
+    $cifras.find('[data-cifra=saldo_final]')
+        .toggleClass('mal', resumen.saldo_final > 0.009)
+        .toggleClass('ok', resumen.saldo_final <= 0.009);
+
+    Object.entries(resumen.conteos || {}).forEach(([clave, valor]) => {
+        $(`#facturacionesFiltros [data-conteo=${clave}]`).text(fcNumero(valor));
     });
 
-    $("#id_zona_facturaciones").on('change', function(event) {
-        facturaiones_table.ajax.reload();
+    // Avisos: datos que impiden que la factura llegue
+    var avisos = [];
+    var c = resumen.conteos || {};
+    if (tieneTokenEco && enviar_facturas && c.sin_correo > 0) {
+        avisos.push(`<button type="button" data-filtro="sin_correo"><i class="fas fa-envelope-circle-check"></i>
+            ${fcNumero(c.sin_correo)} ${c.sin_correo === 1 ? 'copropietario no tiene' : 'copropietarios no tienen'} correo: no recibirán la factura por email.
+            <i class="fas fa-chevron-right"></i></button>`);
+    }
+    if (tieneTokenEco && whatsapp_facturas && c.sin_celular > 0) {
+        avisos.push(`<button type="button" data-filtro="sin_celular"><i class="fas fa-mobile-screen"></i>
+            ${fcNumero(c.sin_celular)} ${c.sin_celular === 1 ? 'copropietario no tiene' : 'copropietarios no tienen'} celular: no recibirán la factura por WhatsApp.
+            <i class="fas fa-chevron-right"></i></button>`);
+    }
+    $('#facturacionesAvisos').html(avisos.join(''));
+}
+
+function elegirFiltroFacturaciones(filtro) {
+    filtroRapidoFacturaciones = filtro || '';
+    $('#facturacionesFiltros button').each(function () {
+        $(this).attr('aria-pressed', String(($(this).data('filtro') || '') === filtroRapidoFacturaciones));
     });
-    
-    $("#nit_fisica_facturaciones").on('change', function(event) {
-        facturaiones_table.ajax.reload();
+    recargarFacturaciones();
+}
+
+$(document).on('click', '#facturacionesInforme #facturacionesFiltros button, #facturacionesInforme #facturacionesAvisos button', function () {
+    elegirFiltroFacturaciones($(this).data('filtro'));
+});
+
+$(document).on('input', '#facturacionesInforme #buscar_facturaciones', function () {
+    clearTimeout(buscarFacturacionesTimer);
+    buscarFacturacionesTimer = setTimeout(recargarFacturaciones, 350);
+});
+
+/* ---------- Consumo de envíos (Eco) ---------- */
+
+function cargarEnviosFacturaciones() {
+    var $caja = $('#facturacionesEnvios');
+    if (!tieneTokenEco || !$caja.length) return;
+
+    $.ajax({
+        url: base_url_eco + 'saldo',
+        method: 'GET',
+        headers: { Authorization: tieneTokenEco, Accept: 'application/json' },
+        dataType: 'json',
+    }).done((res) => {
+        if (!res.success) return $caja.empty();
+        var whatsapp = res.data.whatsapp;
+        var email = res.data.email;
+        var comprar = Number($caja.data('comprar')) === 1 && [whatsapp, email].some((s) => s && !s.sin_limite && !s.credencial_propia);
+
+        $caja.html(
+            saldoEnviosFacturaciones('WhatsApp', 'fa-brands fa-whatsapp', whatsapp) +
+            saldoEnviosFacturaciones('Correos', 'fas fa-envelope', email) +
+            (comprar ? `<div class="fc-envios-comprar"><button type="button" class="fc-btn principal" id="facturacionesComprarEnvios" data-canal="${canalPorComprar(whatsapp, email)}"><i class="fas fa-cart-shopping"></i> Comprar envíos</button></div>` : '')
+        );
+    }).fail(() => {
+        $caja.empty(); // si Eco no responde, el informe sigue funcionando sin el consumo
     });
 }
 
-$(document).on('click', '#containner-facturaciones #imprimirMultipleFacturacion', function(event) {
-    
+/** El canal que se ofrece primero al comprar: el que tiene menos envíos disponibles. */
+function canalPorComprar(whatsapp, email) {
+    const quedan = (s) => (!s || s.sin_limite || s.credencial_propia) ? Infinity : s.disponibles;
+    return quedan(whatsapp) < quedan(email) ? 'whatsapp' : 'email';
+}
+
+$(document).on('click', '#facturacionesComprarEnvios', function () {
+    comprarEnviosPortafolio($(this).data('canal'));
+});
+
+function saldoEnviosFacturaciones(titulo, icono, saldo) {
+    if (!saldo) return '';
+    var enviadosMes = (saldo.usados_mes || 0) + (saldo.excedidos_mes || 0);
+    var paquete = (saldo.paquetes || []).find((p) => p.vence);
+    var vence = paquete
+        ? ` · ${fcNumero(paquete.disponibles)} vencen el ${new Date(`${paquete.vence}T00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })}`
+        : '';
+    var cifra = '';
+    var nota = '';
+    var barra = '';
+    var aviso = '';
+
+    if (saldo.credencial_propia) {
+        cifra = `<span class="cifra">Cuenta propia</span>`;
+        nota = 'Envías con tu propio proveedor: no gasta saldo.';
+    } else if (saldo.sin_limite) {
+        cifra = `<span class="cifra">${fcNumero(enviadosMes)} <small>enviados este mes</small></span>`;
+        nota = 'Sin límite por ahora' + (saldo.saldo_comprado > 0 ? ` · comprados: ${fcNumero(saldo.saldo_comprado)}${vence}` : '');
+    } else {
+        var gratis = saldo.gratis_por_mes || 0;
+        var total = gratis + (saldo.saldo_comprado || 0); // lo que había para gastar este mes
+        var agotado = saldo.disponibles <= 0;
+        var pocos = !agotado && saldo.disponibles <= Math.max(Math.ceil((gratis || 10) * 0.1), 5);
+        var color = agotado ? 'mal' : (pocos ? 'ojo' : '');
+        var usadoPct = total > 0 ? Math.min(100, Math.round((total - saldo.disponibles) * 100 / total)) : 100;
+
+        cifra = `<span class="cifra ${color}">${fcNumero(saldo.disponibles)} <small>disponibles</small></span>`;
+        barra = `<div class="fc-barra-uso ${color}" role="img" aria-label="Usado el ${usadoPct}%"><b style="width: ${usadoPct}%"></b></div>`;
+        var partes = [`${fcNumero(enviadosMes)} enviados este mes`];
+        if (gratis > 0) partes.push(`gratis: ${fcNumero(Math.min(saldo.usados_mes, gratis))} de ${fcNumero(gratis)}`);
+        if (saldo.saldo_comprado > 0) partes.push(`comprados: ${fcNumero(saldo.saldo_comprado)}${vence}`);
+        nota = partes.join(' · ');
+
+        if (agotado && saldo.bloquea_sin_saldo) aviso = 'Sin saldo: las facturas que envíes quedan en espera hasta que compres.';
+        else if (agotado) aviso = `Sin saldo: por ahora siguen saliendo (${fcNumero(saldo.excedidos_mes)} de más este mes).`;
+        else if (pocos) aviso = 'Te quedan pocos envíos.';
+    }
+
+    return `<dl class="fc-saldo">
+        <i class="${icono}" aria-hidden="true"></i>
+        <div>
+            <dt>${titulo}</dt>
+            <dd>${cifra}${barra}<span class="nota">${nota}</span>${aviso ? `<span class="aviso">${aviso}</span>` : ''}</dd>
+        </div>
+    </dl>`;
+}
+
+/* ---------- Envíos ---------- */
+
+function enviarUnaFacturacion(canal, data, $boton) {
+    var esCorreo = canal === 'email';
     Swal.fire({
-        title: 'Imprimir facturas?',
-        text: "Desea imprimir todas las facturas filtradas?",
-        type: 'warning',
-        icon: 'warning',
+        title: esCorreo ? '¿Enviar la factura por correo?' : '¿Enviar la factura por WhatsApp?',
+        text: `Se enviará la factura de ${data.nombre_nit}${data.apartamentos ? ' (' + data.apartamentos + ')' : ''}.`,
+        icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Imprimir facturas!',
+        confirmButtonColor: '#1d4ed8',
+        cancelButtonText: 'Cancelar',
+        confirmButtonText: 'Enviar',
         reverseButtons: true,
     }).then((result) => {
+        if (!result.isConfirmed) return;
+        var icono = $boton.html();
+        $boton.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
 
-        if (!result.isConfirmed) {
-            return;
-        }
+        $.ajax({
+            url: base_url + (esCorreo ? 'facturacion-email' : 'facturacion-whatsapp'),
+            method: 'GET',
+            data: { factura_fisica: '', periodo: formatoFechaFacturacion(), id_nit: data.id_nit },
+            headers: headers,
+            dataType: 'json',
+        }).done(() => {
+            agregarToast('info', 'Enviando', 'Te avisamos cuando la factura haya salido.', true);
+            setTimeout(cargarEnviosFacturaciones, 4000);
+        }).fail((err) => {
+            agregarToast('error', 'No se pudo enviar', fcError(err));
+        }).always(() => {
+            $boton.prop('disabled', false).html(icono);
+        });
+    });
+}
 
-        $("#imprimirMultipleFacturacion").hide();
-        $("#imprimirMultipleFacturacionLoading").show();
+function enviarVariasFacturaciones(canal) {
+    var esCorreo = canal === 'email';
+    var total = Number($('#facturacionesFiltros [data-conteo=todos]').text().replace(/\./g, '')) || 0;
+    var $boton = $(esCorreo ? '#enviarEmailFacturas' : '#enviarWhatsappFacturas');
+
+    Swal.fire({
+        title: esCorreo ? '¿Enviar las facturas por correo?' : '¿Enviar las facturas por WhatsApp?',
+        html: `Se enviarán las facturas de los copropietarios filtrados${total ? ` (<b>${fcNumero(total)}</b>)` : ''}.<br>
+            <small>Cada envío descuenta de tu saldo. Los que no tengan ${esCorreo ? 'correo' : 'celular'} se omiten.</small>`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#1d4ed8',
+        cancelButtonText: 'Cancelar',
+        confirmButtonText: 'Enviar',
+        reverseButtons: true,
+    }).then((result) => {
+        if (!result.isConfirmed) return;
+        var icono = $boton.html();
+        $boton.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Enviando…');
+
+        $.ajax({
+            url: base_url + (esCorreo ? 'facturacion-email' : 'facturacion-whatsapp'),
+            method: 'GET',
+            data: filtrosFacturaciones(),
+            headers: headers,
+            dataType: 'json',
+        }).done(() => {
+            agregarToast('info', 'Enviando facturas', 'Te avisamos cuando hayan salido.', true);
+            setTimeout(cargarEnviosFacturaciones, 8000);
+        }).fail((err) => {
+            agregarToast('error', 'No se pudo enviar', fcError(err));
+        }).always(() => {
+            $boton.prop('disabled', false).html(icono);
+        });
+    });
+}
+
+$(document).on('click', '#containner-facturaciones #enviarEmailFacturas', () => enviarVariasFacturaciones('email'));
+$(document).on('click', '#containner-facturaciones #enviarWhatsappFacturas', () => enviarVariasFacturaciones('whatsapp'));
+
+$(document).on('click', '#containner-facturaciones #imprimirMultipleFacturacion', function () {
+    var $boton = $(this);
+
+    Swal.fire({
+        title: '¿Imprimir las facturas?',
+        text: 'Se generan en PDF las facturas de los copropietarios filtrados. Te avisamos al terminar cada parte.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#1d4ed8',
+        cancelButtonText: 'Cancelar',
+        confirmButtonText: 'Generar PDF',
+        reverseButtons: true,
+    }).then((result) => {
+        if (!result.isConfirmed) return;
+        var icono = $boton.html();
+        $boton.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Generando…');
+
         $.ajax({
             url: base_url + 'facturacion-multiple',
             method: 'POST',
-            data: JSON.stringify({
-                factura_fisica: $("input[type='checkbox']#nit_fisica_facturaciones").is(':checked') ? '1' : '',
-                periodo: formatoFechaFacturacion(),
-                id_nit: $("#id_nit_facturaciones").val(),
-                id_zona: $("#id_zona_facturaciones").val(),
-            }),
+            data: JSON.stringify(filtrosFacturaciones()),
             headers: headers
         }).done((res) => {
-            $("#imprimirMultipleFacturacion").show();
-            $("#imprimirMultipleFacturacionLoading").hide();
-            agregarToast('info', 'Generando facturas pdf', res.message, true);
+            agregarToast('info', 'Generando facturas en PDF', res.message, true);
         }).fail((err) => {
-            var mensaje = err.responseJSON.message;
-            var errorsMsg = arreglarMensajeError(mensaje);
-            agregarToast('error', 'Creación errada', errorsMsg);
+            agregarToast('error', 'No se pudo generar', fcError(err));
+        }).always(() => {
+            $boton.prop('disabled', false).html(icono);
         });
     });
 });
 
-$(document).on('click', '#containner-facturaciones #enviarEmailFacturas', function(event) {
-    
-    let data = {
-        factura_fisica: $("input[type='checkbox']#nit_fisica_facturaciones").is(':checked') ? '1' : '',
-        periodo: formatoFechaFacturacion(),
-        id_nit: $("#id_nit_facturaciones").val(),
-        id_zona: $("#id_zona_facturaciones").val(),
-    }
-
-    Swal.fire({
-        title: 'Enviar facturas por email?',
-        text: "¿Está seguro de enviar las facturas a los correos electrónicos de los contactos filtrados?",
-        type: 'warning',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Enviar correos electrónicos!',
-        reverseButtons: true,
-    }).then((result) => {
-        if (result.value){
-            $("#enviarEmailFacturas").hide();
-            $("#enviarEmailFacturasLoading").show();
-            $.ajax({
-                url: base_url + 'facturacion-email',
-                method: 'GET',
-                data: data,
-                headers: headers,
-                dataType: 'json',
-            }).done((res) => {
-                $("#enviarEmailFacturas").show();
-                $("#enviarEmailFacturasLoading").hide();
-
-                agregarToast('info', 'Enviando email', 'Se notificará cuando se hayan enviado las facturas!', true);
-            }).fail((err) => {
-                var mensaje = err.responseJSON.message;
-                var errorsMsg = arreglarMensajeError(mensaje);
-                agregarToast('error', 'Creación errada', errorsMsg);
-            });
-        }
-    });
-});
-
-$(document).on('click', '#containner-facturaciones #enviarWhatsappFacturas', function(event) {
-    
-    let data = {
-        factura_fisica: $("input[type='checkbox']#nit_fisica_facturaciones").is(':checked') ? '1' : '',
-        periodo: formatoFechaFacturacion(),
-        id_nit: $("#id_nit_facturaciones").val(),
-        id_zona: $("#id_zona_facturaciones").val(),
-    }
-
-    Swal.fire({
-        title: 'Enviar facturas por whatsapp?',
-        text: "¿Está seguro de enviar las facturas a los números de whatsapp de los contactos filtrados?",
-        type: 'warning',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Enviar whatsapps!',
-        reverseButtons: true,
-    }).then((result) => {
-        if (result.value){
-            $("#enviarWhatsappFacturas").hide();
-            $("#enviarWhatsappFacturasLoading").show();
-            $.ajax({
-                url: base_url + 'facturacion-whatsapp',
-                method: 'GET',
-                data: data,
-                headers: headers,
-                dataType: 'json',
-            }).done((res) => {
-                $("#enviarWhatsappFacturas").show();
-                $("#enviarWhatsappFacturasLoading").hide();
-
-                agregarToast('info', 'Enviando email', 'Se notificará cuando se hayan enviado las facturas!', true);
-            }).fail((err) => {
-                var mensaje = err.responseJSON.message;
-                var errorsMsg = arreglarMensajeError(mensaje);
-                agregarToast('error', 'Creación errada', errorsMsg);
-            });
-        }
-    });
-});
-
 function formatoFechaFacturacion() {
-    var periodo = $("#periodo_facturaciones").val();
-    var fecha = '';
-    fecha+= periodo[0]+periodo[1]+periodo[2]+periodo[3];
-    fecha+= '-'+periodo[4]+periodo[5];
-    fecha+= '-'+periodo[6]+periodo[7];
-    return fecha;
+    var periodo = String($("#periodo_facturaciones").val() || '');
+    if (periodo.length < 8) return '';
+    return `${periodo.slice(0, 4)}-${periodo.slice(4, 6)}-${periodo.slice(6, 8)}`;
 }
 
 function formatInmuebleRecibo (inmueble) {
-
     if (inmueble.loading) return inmueble.text;
-
     var persona = '';
-
     if (inmueble && inmueble.personas && inmueble.personas.length) {
         persona = ' - ' + inmueble.personas[0].nit.nombre_completo
     }
-
     return inmueble.text + persona;
 }
 
 function formatInmuebleReciboSelection (inmueble) {
     var persona = '';
-
     if (inmueble && inmueble.personas && inmueble.personas.length) {
         persona = ' - ' + inmueble.personas[0].nit.nombre_completo
     }
-
     return inmueble.text + persona;
 }
+
+/* ---------- Notificaciones en vivo ---------- */
 
 channelEmailNofiticacion.bind('notificaciones', function(data) {
     if (data.message) agregarToast('error', 'Envíos sin salir', data.message);
     if (data.tipo === 'error') return;
 
-    let mensaje = `Total de facturas enviadas: ${data.total_envios}`;
-    agregarToast('exito', 'Email enviados', mensaje, true);
+    agregarToast('exito', 'Facturas enviadas', `Total de facturas enviadas: ${data.total_envios}`, true);
+    cargarEnviosFacturaciones();
 });
 
 channelFacturaNofiticacion.bind('notificaciones', function(data) {
-    // Función para construir la URL completa, manejando el caso de rutas relativas
+    // Las rutas relativas son del bucket de DigitalOcean
     function buildFullUrl(url) {
         if (!url.startsWith('http://') && !url.startsWith('https://')) {
-            // Asumiendo que esta es la base de tu DO Space
             const baseUrl = 'https://porfaolioerpbucket.nyc3.digitaloceanspaces.com';
-            // Asegura que no haya doble barra entre la base y la ruta
             return baseUrl + (url.startsWith('/') ? url : '/' + url);
         }
         return url;
     }
 
-    // Comprobamos la acción para determinar si fue éxito o fallo
     if (data.action === 3) {
-        // --- ÉXITO: Generación de PDF completada (Parte X de Y) ---
-
-        // Mostrar un mensaje de éxito con el mensaje específico (incluye la parte X de Y)
-        const successMessage = data.message || 'Una parte de las facturas se ha generado con éxito.';
-        agregarToast('exito', 'PDF Generado', successMessage, true);
-        
-        // Abrir la URL del archivo
-        if (data.urf_factura) {
-            const url = buildFullUrl(data.urf_factura);
-            window.open(url, "_blank");
-        }
-        
+        // Una parte del PDF quedó lista
+        agregarToast('exito', 'PDF generado', data.message || 'Una parte de las facturas se generó con éxito.', true);
+        if (data.urf_factura) window.open(buildFullUrl(data.urf_factura), "_blank");
     } else if (data.action === 4) {
-        // --- ERROR/FALLO: Un Job de una parte falló ---
-
-        // Mostrar un mensaje de error
-        const errorMessage = data.message || 'Fallo al generar una de las partes de la factura. Por favor, revise los logs.';
-        agregarToast('error', 'Error en PDF', errorMessage, true);
-        
+        agregarToast('error', 'Error en PDF', data.message || 'Falló una de las partes de las facturas.', true);
     } else {
-        // --- Otras notificaciones (ej. inicio de proceso) ---
-        
-        // Opcional: Si tienes un mensaje genérico de inicio o progreso
-        const genericMessage = data.message || 'Procesando sus facturas...';
-        agregarToast(data.tipo || 'info', 'Proceso en curso', genericMessage, true);
+        agregarToast(data.tipo || 'info', 'Proceso en curso', data.message || 'Procesando sus facturas...', true);
     }
 });

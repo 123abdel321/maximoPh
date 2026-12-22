@@ -23,6 +23,7 @@ use App\Jobs\ProcessFacturacionGeneralCausar;
 use App\Jobs\ProcessGenerateFacturaMultiplePdf;
 //HELPERS
 use App\Helpers\Extracto;
+use App\Helpers\NitsFacturables;
 use App\Helpers\Printers\FacturacionPdf;
 use App\Helpers\PortafolioERP\FacturacionERP;
 use App\Helpers\PortafolioERP\EliminarFactura;
@@ -1238,7 +1239,9 @@ class FacturacionController extends Controller
 
         $data = [
             'periodo_facturaciones' => $periodo,
-            'tokenEco' => $eco_login ? $eco_login->valor : false
+            'tokenEco' => $eco_login ? $eco_login->valor : false,
+            // Solo quien paga la suscripción ve el botón de comprar envíos
+            'puedeComprarEnvios' => \App\Http\Controllers\Empresa\SuscripcionErpController::empresaQuePaga($request->user()) ? 1 : 0,
         ];
 
         return view('pages.informes.facturaciones.facturaciones-view', $data);
@@ -1250,17 +1253,7 @@ class FacturacionController extends Controller
             $draw = $request->get('draw');
             $start = $request->get("start");
             $rowperpage = $request->get("length");
-
-            $columnIndex_arr = $request->get('order');
-            $columnName_arr = $request->get('columns');
-            $order_arr = $request->get('order');
             $search = $request->get('search');
-
-            $columnIndex = $columnIndex_arr[0]['column']; // Column index
-            $columnName = $columnName_arr[$columnIndex]['data']; // Column name
-            $columnSortOrder = $order_arr[0]['dir']; // asc or desc
-
-            $empresa = Empresa::where('token_db_maximo', $request->user()['has_empresa'])->first();
 
             $query = $this->carteraDocumentosQuery($request);
             $query->unionAll($this->carteraAnteriorQuery($request));
@@ -1311,20 +1304,61 @@ class FacturacionController extends Controller
                     DB::raw('DATEDIFF(now(), fecha_manual) AS dias_cumplidos'),
                     DB::raw('SUM(total_columnas) AS total_columnas')
                 )
+                // Solo copropietarios / residentes: nits con inmueble o con cuota extra
+                ->whereIntegerInRaw('id_nit', NitsFacturables::ids())
                 ->groupByRaw('id_nit')
                 ->orderBy('apartamentos', 'ASC');
 
-            $facturacionTotals = $facturaciones->get();
+            $todos = $facturaciones->get();
 
-            $facturacionPaginate = $facturaciones->skip($start)
-                ->take($rowperpage);
+            // Cifras y avisos: sobre todo lo filtrado (periodo, nit, zona, física), antes del filtro rápido
+            $sinCorreo = fn ($fila) => !trim((string) $fila->email) && !trim((string) $fila->email_1) && !trim((string) $fila->email_2);
+            $sinCelular = fn ($fila) => !trim((string) $fila->telefono_1) && !trim((string) $fila->telefono_2);
+            $resumen = [
+                'nits' => $todos->count(),
+                'saldo_anterior' => round($todos->sum('saldo_anterior'), 2),
+                'total_facturas' => round($todos->sum('total_facturas'), 2),
+                'total_abono' => round($todos->sum('total_abono'), 2),
+                'saldo_final' => round($todos->sum('saldo_final'), 2),
+                'conteos' => [
+                    'todos' => $todos->count(),
+                    'con_deuda' => $todos->where('saldo_final', '>', 0.009)->count(),
+                    'al_dia' => $todos->where('saldo_final', '<=', 0.009)->count(),
+                    'sin_correo' => $todos->filter($sinCorreo)->count(),
+                    'sin_celular' => $todos->filter($sinCelular)->count(),
+                ],
+            ];
+
+            $filas = $todos;
+            $buscar = mb_strtolower(trim((string) ($search['value'] ?? $request->get('buscar', ''))));
+            if ($buscar !== '') {
+                $filas = $filas->filter(fn ($fila) => str_contains(
+                    mb_strtolower("{$fila->nombre_nit} {$fila->numero_documento} {$fila->apartamentos} {$fila->email}"),
+                    $buscar
+                ));
+            }
+            $filas = match ($request->get('filtro')) {
+                'con_deuda' => $filas->where('saldo_final', '>', 0.009),
+                'al_dia' => $filas->where('saldo_final', '<=', 0.009),
+                'sin_correo' => $filas->filter($sinCorreo),
+                'sin_celular' => $filas->filter($sinCelular),
+                default => $filas,
+            };
+
+            $pagina = $filas->values()->slice((int) $start, (int) $rowperpage ?: 15)->values();
+            $conteos = NitsFacturables::conteos($pagina->pluck('id_nit')->map(fn ($id) => (int) $id)->all());
+            $pagina->each(function ($fila) use ($conteos) {
+                $fila->inmuebles = $conteos[$fila->id_nit]['inmuebles'] ?? 0;
+                $fila->cuotas_extras = $conteos[$fila->id_nit]['cuotas'] ?? 0;
+            });
 
             return response()->json([
                 'success'=>	true,
                 'draw' => $draw,
-                'iTotalRecords' => $facturacionTotals->count(),
-                'iTotalDisplayRecords' => $facturacionTotals->count(),
-                'data' => $facturacionPaginate->get(),
+                'iTotalRecords' => $todos->count(),
+                'iTotalDisplayRecords' => $filas->count(),
+                'data' => $pagina,
+                'resumen' => $resumen,
                 'perPage' => $rowperpage,
                 'message'=> 'Facturas generadas con exito!'
             ]);
@@ -1357,6 +1391,19 @@ class FacturacionController extends Controller
         // 1. Obtener datos básicos
         $empresa = Empresa::where('token_db_maximo', $request->user()['has_empresa'])->first();
         $allNits = $this->nitFacturaFisica($request->get('factura_fisica'), $request->get('id_zona'));
+
+        // Los que solo tienen cuota extra (sin inmueble) también tienen factura.
+        // La factura física se marca en el inmueble: esos no aplican.
+        if (!$request->get('factura_fisica')) {
+            $conCuota = CuotasMultas::whereNotNull('id_nit')
+                ->when($request->get('id_zona'), function ($query) use ($request) {
+                    $query->whereHas('inmueble', fn ($q) => $q->where('id_zona', $request->get('id_zona')));
+                })
+                ->distinct()
+                ->pluck('id_nit')
+                ->all();
+            $allNits = array_values(array_unique(array_merge($allNits, $conCuota)));
+        }
 
         $userId = $request->user()->id;
         $periodo = $request->get('periodo');

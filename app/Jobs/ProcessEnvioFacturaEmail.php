@@ -82,6 +82,8 @@ class ProcessEnvioFacturaEmail implements ShouldQueue
                     DB::raw('SUM(saldo_anterior) + SUM(debito) - SUM(credito) AS saldo_final'),
                 )
                 ->mergeBindings($query)
+                // Igual que el informe: solo nits con inmueble o cuota extra
+                ->whereIntegerInRaw('id_nit', \App\Helpers\NitsFacturables::ids())
                 ->groupByRaw('id_nit')
                 ->orderByRaw('cuenta, id_nit, documento_referencia, created_at')
             ->get();

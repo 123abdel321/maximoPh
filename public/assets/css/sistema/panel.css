@@ -1,0 +1,245 @@
+/* ============================================================
+   Diseño .pv del sistema: tarjetas, botones, cifras, filtros y tablas.
+   Mismos colores que el panel de Portafolio Shop. Lo usan Productos y los informes.
+   ============================================================ */
+/* position: .fondo-sistema es absoluto y sin ella la imagen de fondo se pinta encima */
+.pv {
+    position: relative;
+    --pv-tinta: #101828; --pv-gris: #5d6b82; --pv-linea: #e4e7ec; --pv-linea-2: #d0d5dd; --pv-suave: #f9fafb;
+    --pv-azul: #1d4ed8; --pv-azul-2: #1e40af; --pv-azul-f: #eef3ff;
+    --pv-ok: #067647; --pv-ok-f: #ecfdf3; --pv-mal: #b42318; --pv-mal-f: #fef3f2; --pv-ojo: #93370d; --pv-ojo-f: #fffaeb;
+    color: var(--pv-tinta); font-size: 13px; line-height: 1.35;
+}
+.pv-caja { background: #fff; border: 1px solid var(--pv-linea); border-radius: 10px; margin-bottom: 8px; }
+.pv .pv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 34px; margin: 0; padding: 0 12px; border: 1px solid var(--pv-linea-2); border-radius: 7px; background: #fff; color: #344054; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; text-decoration: none; }
+.pv .pv-btn:hover { background: var(--pv-suave); color: var(--pv-tinta); }
+.pv .pv-btn.principal { background: var(--pv-azul); border-color: var(--pv-azul); color: #fff; }
+.pv .pv-btn.principal:hover { background: var(--pv-azul-2); }
+.pv .pv-btn.chico { min-height: 28px; padding: 0 9px; gap: 6px; font-size: 12px; }
+.pv .pv-btn.icono { width: 34px; padding: 0; }
+.pv .pv-btn.icono.chico { width: 28px; padding: 0; }
+.pv .pv-btn.peligro:hover { background: var(--pv-mal-f); border-color: #fda29b; color: var(--pv-mal); }
+.pv button:focus-visible, .pv a:focus-visible { outline: 3px solid #1d4ed859; outline-offset: 1px; }
+
+/* Cifras */
+.pv-cifras { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pv-cifras > div { padding: 8px 14px; }
+.pv-cifras > div + div { border-left: 1px solid var(--pv-linea); }
+.pv-cifras dt { margin: 0; font-size: 12px; font-weight: 500; color: var(--pv-gris); }
+.pv-cifras dd { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pv-cifras small { font-size: 12px; font-weight: 600; color: var(--pv-ok); }
+.pv-cifras small.baja { color: var(--pv-mal); }
+.pv-cifras .pv-nota { display: block; margin-top: 1px; font-size: 12px; font-weight: 500; color: var(--pv-gris); }
+.pv-cifras .pv-nota:empty { display: none; }
+
+/* Buscador y filtros */
+.pv-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px 8px; }
+.pv-filtros { display: flex; gap: 6px; overflow-x: auto; padding: 0 14px 10px; scrollbar-width: none; }
+.pv-filtros button { flex: none; min-height: 26px; padding: 0 10px; border: 1px solid var(--pv-linea); border-radius: 999px; background: #fff; color: #344054; font-size: 12px; font-weight: 600; }
+.pv-filtros button:hover { border-color: var(--pv-azul); }
+.pv-filtros button b { margin-left: 4px; font-weight: 600; color: var(--pv-gris); font-variant-numeric: tabular-nums; }
+.pv-filtros button[aria-pressed=true] { background: var(--pv-azul); border-color: var(--pv-azul); color: #fff; }
+.pv-filtros button[aria-pressed=true] b { color: #dbe6ff; }
+
+.pv .dataTables_wrapper { position: relative; padding: 0; }
+.pv-tabla { overflow-x: auto; }
+.pv .pv-datos { width: 100% !important; margin: 0 !important; border-collapse: collapse !important; border: 0; }
+.pv .pv-datos > thead > tr > th { padding: 7px 14px !important; border: 0 !important; border-block: 1px solid var(--pv-linea) !important; border-radius: 0 !important; background: var(--pv-suave) !important; color: var(--pv-gris) !important; font-size: 12px !important; font-weight: 600 !important; text-align: left; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.pv .pv-datos > thead > tr > th.sorting, .pv .pv-datos > thead > tr > th.sorting_asc, .pv .pv-datos > thead > tr > th.sorting_desc { padding-right: 28px !important; }
+.pv .pv-datos > tbody > tr > td { padding: 6px 14px !important; border: 0 !important; border-bottom: 1px solid var(--pv-linea) !important; background: #fff; color: var(--pv-tinta); font-size: 13px; vertical-align: middle; box-shadow: none !important; white-space: normal; }
+.pv .pv-datos > tbody { border-top: 0; }
+.pv .pv-datos > tbody > tr:hover > td { background: #fbfcfe; }
+.pv .pv-datos > tbody > tr > td.pv-gris { color: var(--pv-gris); }
+.pv .pv-datos > * > tr > .der { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pv .pv-datos .acc { width: 1%; text-align: right; white-space: nowrap; }
+.pv .pv-datos .acc .pv-btn + .pv-btn { margin-left: 4px; }
+.pv-gris { color: var(--pv-gris); }
+.pv-sello { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 999px; background: #f2f4f7; color: #475467; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pv-sello.ok { background: var(--pv-ok-f); color: var(--pv-ok); }
+.pv-sello.mal { background: var(--pv-mal-f); color: var(--pv-mal); }
+.pv-sello.ojo { background: var(--pv-ojo-f); color: var(--pv-ojo); }
+/* Avisos de un informe: lo que hay que revisar. Con button se pueden pulsar para verlo */
+.pv-avisos:empty { display: none; }
+.pv-avisos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pv-avisos > * { display: flex; align-items: center; gap: 8px; flex: 1 1 280px; min-height: 36px; margin: 0; padding: 6px 12px; border: 1px solid #fedf89; border-radius: 10px; background: var(--pv-ojo-f); color: var(--pv-ojo); font-size: 12.5px; font-weight: 600; text-align: left; }
+.pv-avisos > .mal { border-color: #fecdca; background: var(--pv-mal-f); color: var(--pv-mal); }
+.pv-avisos > .ok { border-color: #abefc6; background: var(--pv-ok-f); color: var(--pv-ok); }
+.pv-avisos > .info { border-color: var(--pv-linea); background: #fff; color: var(--pv-gris); }
+.pv-avisos > button:hover { border-color: currentColor; }
+.pv-avisos > button i:last-child { margin-left: auto; font-size: 10px; }
+/* Pestañas dentro de una .pv-caja (las mismas de Notificaciones) */
+.pv-pestanas { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 6px 8px 0; list-style: none; border-bottom: 1px solid var(--pv-linea); }
+.pv .pv-pestanas .nav-link { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 9px 14px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--pv-gris); font-size: 13.5px; font-weight: 600; }
+.pv .pv-pestanas .nav-link:hover { color: var(--pv-tinta); }
+.pv .pv-pestanas .nav-link.active { border-bottom-color: var(--pv-azul); color: var(--pv-tinta); }
+.pv .pv-pestanas .nav-link i { color: var(--pv-gris); }
+.pv .pv-pestanas .nav-link.active i { color: var(--pv-azul); }
+/* Detalle al desplegar una fila */
+.pv .pv-datos > tbody > tr > td.pv-hijo { background: var(--pv-suave) !important; padding: 10px 14px !important; }
+.pv-detalle { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 20px; margin: 0; }
+.pv-detalle dt { margin: 0; font-size: 12px; font-weight: 500; color: var(--pv-gris); }
+.pv-detalle dd { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.pv-detalle .ancho { grid-column: 1 / -1; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px !important; }
+.pv-chips span { padding: 2px 8px; border: 1px solid var(--pv-linea); border-radius: 6px; background: #fff; font-size: 12px; font-weight: 500; }
+
+.pv-vacio { padding: 48px 16px; text-align: center; color: var(--pv-gris); }
+.pv-vacio i { display: block; margin-bottom: 12px; font-size: 28px; color: #98a2b3; }
+.pv-vacio strong { display: block; font-size: 15px; color: var(--pv-tinta); }
+
+.pv-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 14px; }
+.pv-pie .dataTables_info { padding: 0 !important; font-size: 12px; font-weight: 400; color: var(--pv-gris); white-space: normal; }
+.pv-pie .pagination { margin: 0 !important; flex-wrap: wrap; }
+.pv-pie .page-link { width: auto; min-width: 28px; height: 28px; margin: 0 2px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px !important; background: none; color: #344054; font-size: 12px; font-weight: 600; }
+.pv-pie .page-item.active .page-link { background: var(--pv-azul-f); border-color: var(--pv-azul-f); color: var(--pv-azul); box-shadow: none; }
+.pv-pie .page-item.disabled .page-link { opacity: .45; }
+
+@media (max-width: 767px) {
+    .pv-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pv-cifras > div { padding: 8px 14px; }
+    .pv-cifras > div + div { border-left: 0; }
+    .pv-cifras > div:nth-child(even) { border-left: 1px solid var(--pv-linea); }
+    .pv-cifras > div:nth-child(n + 3) { border-top: 1px solid var(--pv-linea); }
+    .pv-barra .principal { flex: 1 1 auto; }
+    .pv .pv-btn, .pv .pv-btn.chico { min-height: 38px; }
+    .pv .pv-btn.icono, .pv .pv-btn.icono.chico { width: 38px; }
+    .pv-filtros button { min-height: 34px; }
+    .pv-detalle { grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .pv * { transition: none !important; } }
+
+/* ---------- Informes ----------
+   Filtros y botones en una sola tarjeta, cifras, y tabla con desplazamiento propio:
+   el encabezado y la primera columna (c-fija) quedan siempre a la vista. */
+.pv-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 0; padding: 10px 14px; }
+.pv-campo { flex: 1 1 190px; min-width: 0; }
+.pv-campo.corto { flex: 0 1 190px; }
+.pv-campo.justo { flex: 0 0 auto; }
+.pv-campo.mini { flex: 0 1 120px; }
+.pv .pv-campo > label, .pv-campo > .titulo { display: block; width: auto; margin: 0 0 3px !important; font-size: 12px; font-weight: 600; color: var(--pv-gris); }
+.pv .pv-campo .form-control { height: 34px; padding: 5px 10px; border: 1px solid var(--pv-linea-2); border-radius: 7px; font-size: 13px; color: var(--pv-tinta); }
+.pv .pv-campo .form-control:focus { border-color: var(--pv-azul); box-shadow: 0 0 0 3px #1d4ed829; }
+.pv .pv-campo .select2-container { width: 100% !important; }
+.pv .pv-campo .select2-selection { height: 34px !important; min-height: 34px !important; padding-block: 0 !important; display: flex; align-items: center; border-color: var(--pv-linea-2); border-radius: 7px; font-size: 13px !important; }
+
+/* Casillas y opciones en forma de botón */
+.pv-opciones { display: flex; flex-wrap: wrap; gap: 4px; }
+.pv-opciones input { position: absolute; opacity: 0; pointer-events: none; }
+.pv .pv-opciones label { display: inline-flex; align-items: center; gap: 6px; height: 34px; margin: 0 !important; padding: 0 10px; border: 1px solid var(--pv-linea-2); border-radius: 7px; background: #fff; color: var(--pv-gris); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pv .pv-opciones label:hover { border-color: var(--pv-azul); }
+.pv .pv-opciones input:checked + label { border-color: var(--pv-azul); background: var(--pv-azul-f); color: var(--pv-azul); }
+.pv .pv-opciones input:focus-visible + label { outline: 3px solid #1d4ed859; outline-offset: 1px; }
+.pv-opciones input[type=checkbox] + label::before { content: "\f00c"; font: 900 10px "Font Awesome 6 Free"; opacity: .25; }
+.pv-opciones input[type=checkbox]:checked + label::before { opacity: 1; }
+
+.pv-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; border-top: 1px solid var(--pv-linea); }
+.pv-acciones .final { margin-left: auto; }
+.pv .pv-btn:disabled { opacity: .55; cursor: not-allowed; }
+.pv .pv-btn .fa-file-excel { color: #067647; }
+.pv .pv-btn .fa-file-pdf { color: #b42318; }
+.pv-cifras.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pv-cifras.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pv-cifras dd.mal { color: var(--pv-mal); }
+.pv-cifras dd.ok { color: var(--pv-ok); }
+
+.pv-informe .pv-tabla { max-height: max(340px, calc(100vh - 345px)); overflow: auto; border-radius: 10px 10px 0 0; }
+.pv .pv-informe .pv-datos { border-collapse: separate !important; border-spacing: 0; }
+.pv .pv-informe .pv-datos > thead > tr > th { position: sticky; top: 0 !important; z-index: 3; padding: 7px 10px !important; border-top: 0 !important; }
+.pv .pv-informe .pv-datos > tbody > tr > td { padding: 4px 10px !important; background: var(--fila, #fff); font-size: 12.5px; white-space: nowrap; }
+.pv .pv-informe .pv-datos > tbody > tr:hover > td { background: var(--fila, #fff); box-shadow: inset 0 0 0 99px #1d4ed80d !important; }
+.pv .pv-informe .pv-datos .corta { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.pv .pv-informe .pv-datos .larga { max-width: 460px; overflow: hidden; text-overflow: ellipsis; }
+.pv .pv-informe .pv-datos .button-user i { animation: none; padding: 0; font-size: 12px; color: var(--pv-gris); }
+.pv-cero { color: #98a2b3; }
+
+/* Niveles del plan de cuentas: los colores --n-* son la paleta de la empresa (App\Support\PaletaInformes) */
+.pv .pv-informe tr.n-total { --fila: var(--n-total); --texto: var(--n-total-t); }
+.pv .pv-informe tr.n-1 { --fila: var(--n-1); --texto: var(--n-1-t); }
+.pv .pv-informe tr.n-2 { --fila: var(--n-2); --texto: var(--n-2-t); }
+.pv .pv-informe tr.n-4 { --fila: var(--n-4); --texto: var(--n-4-t); }
+.pv .pv-informe tr.n-6 { --fila: var(--n-6); --texto: var(--n-6-t); }
+.pv .pv-informe tr.n-nit { --fila: var(--n-nit); --texto: var(--n-nit-t); }
+.pv .pv-informe tr.n-alerta { --fila: var(--n-alerta); --texto: var(--n-alerta-t); }
+.pv .pv-informe tr.n-detalle { --texto: #475467; }
+.pv .pv-informe .pv-datos > tbody > tr > td { color: var(--texto, var(--pv-tinta)); }
+.pv .pv-informe tr[class^=n-]:not(.n-auxiliar):not(.n-detalle) :is(.pv-cero, .button-user i) { color: inherit; opacity: .6; }
+.pv-informe tr.n-total > td, .pv-informe tr.n-1 > td, .pv-informe tr.n-2 > td { font-weight: 700; }
+.pv-informe tr.n-4 > td, .pv-informe tr.n-6 > td, .pv-informe tr.n-auxiliar > td, .pv-informe tr.n-alerta > td { font-weight: 600; }
+.pv .pv-informe .pv-datos tr.n-2 > .c-cuenta { padding-left: 18px !important; }
+.pv .pv-informe .pv-datos tr.n-4 > .c-cuenta { padding-left: 26px !important; }
+.pv .pv-informe .pv-datos tr.n-6 > .c-cuenta { padding-left: 34px !important; }
+.pv .pv-informe .pv-datos tr.n-auxiliar > .c-cuenta { padding-left: 42px !important; }
+.pv .pv-informe .pv-datos tr.n-nit > .c-cuenta, .pv .pv-informe .pv-datos tr.n-alerta > .c-cuenta, .pv .pv-informe .pv-datos tr.n-detalle > .c-cuenta { padding-left: 50px !important; }
+
+@media (min-width: 768px) {
+    .pv .pv-informe .pv-datos > tbody > tr > .c-fija { position: sticky; left: 0; z-index: 2; border-right: 1px solid var(--pv-linea) !important; }
+    .pv .pv-informe .pv-datos > thead > tr > .c-fija { left: 0; z-index: 4; border-right: 1px solid var(--pv-linea) !important; }
+}
+@media (max-width: 767px) {
+    .pv-cifras.cuatro, .pv-cifras.tres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pv-campo, .pv-campo.corto, .pv-campo.justo { flex: 1 1 100%; }
+    .pv-campo.mini { flex: 1 1 40%; }
+    .pv-acciones .pv-btn { flex: 1 1 auto; }
+    .pv-acciones .final { margin-left: 0; }
+    .pv-informe .pv-tabla { max-height: 70vh; }
+    /* La cuenta no ocupa todo el ancho: deja ver los saldos */
+    .pv .pv-informe .pv-datos :is(.corta, .larga) { max-width: 185px; }
+}
+
+/* Ventana de colores de los informes */
+.pv-dialogo { position: fixed; width: min(460px, calc(100vw - 24px)); padding: 0; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 20px 50px #10182840; }
+.pv-dialogo::backdrop { background: #10182880; }
+.pv-dialogo form { margin: 0; padding: 14px; }
+.pv-dialogo header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 15px; }
+.pv-dialogo footer { display: flex; justify-content: flex-end; gap: 6px; }
+.pv-dialogo p { margin: 8px 0 12px; font-size: 12px; }
+.pv-paletas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pv .pv-paletas label, .pv .pv-niveles label { margin: 0; cursor: pointer; }
+.pv-paletas input { position: absolute; opacity: 0; pointer-events: none; }
+.pv-paletas span { display: block; padding: 7px 8px; border: 1px solid var(--pv-linea-2); border-radius: 8px; font-size: 12px; font-weight: 600; }
+.pv-paletas span:hover { border-color: var(--pv-azul); }
+.pv-paletas input:checked + span { border-color: var(--pv-azul); box-shadow: 0 0 0 1px var(--pv-azul); }
+.pv-paletas input:focus-visible + span { outline: 3px solid #1d4ed859; outline-offset: 1px; }
+.pv-paletas i { display: flex; align-items: center; height: 18px; margin-bottom: 5px; border-radius: 4px; overflow: hidden; font-size: 14px; color: var(--pv-azul); }
+.pv-paletas b { flex: 1; height: 100%; }
+.pv-niveles { margin-top: 10px; border: 1px solid var(--pv-linea); border-radius: 8px; overflow: hidden; }
+.pv .pv-niveles label { display: flex; align-items: center; gap: 10px; padding: 5px 10px; font-size: 12.5px; font-weight: 600; }
+.pv .pv-niveles label + label { border-top: 1px solid var(--pv-linea); }
+.pv-niveles em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; }
+.pv-niveles input { flex: none; width: 34px; height: 24px; padding: 2px; border: 1px solid var(--pv-linea-2); border-radius: 6px; background: #fff; cursor: pointer; }
+
+/* Cuenta y nit dentro de un informe: texto limpio; al pasar el mouse se subraya y aparece
+   el ícono de lo que abre (lápiz: corregir la cuenta, tarjeta: ficha del tercero) */
+td[data-ficha-cuenta], [data-ficha-nit] { cursor: pointer; }
+td[data-ficha-cuenta]:hover, [data-ficha-nit]:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+td[data-ficha-cuenta]::after, [data-ficha-nit]::after { font-family: "Font Awesome 6 Free", "Font Awesome 5 Free"; font-weight: 900; margin-left: 6px; font-size: 10px; opacity: 0; color: var(--pv-azul, #1d4ed8); text-decoration: none; display: inline-block; transition: opacity .12s; }
+td[data-ficha-cuenta]::after { content: "\f303"; }
+[data-ficha-nit]::after { content: "\f2bb"; }
+td[data-ficha-cuenta]:hover::after, [data-ficha-nit]:hover::after { opacity: .9; }
+/* Sobre una fila de color (tercero, grupo) el ícono toma el color del texto */
+.pv .pv-informe tr[class^=n-]:not(.n-auxiliar):not(.n-detalle) [data-ficha-nit]::after { color: inherit; }
+/* Si la celda es de un nit, el lápiz de la cuenta no aparece encima */
+td[data-ficha-cuenta]:has([data-ficha-nit]:hover)::after { opacity: 0; }
+
+/* Extracto: el movimiento va corrido bajo su factura */
+.ext-mov { position: relative; display: inline-block; padding-left: 26px; }
+.ext-mov::before { content: "\21B3"; position: absolute; left: 10px; top: -1px; color: var(--pv-gris, #5d6b82); }
+
+/* El nombre del comprobante se recorta para que el consecutivo siempre se vea */
+.ext-comprobante { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* Muestra de cada aviso: documentos y cuentas (las cuentas abren su ficha) */
+.pv-avisos .pv-muestra { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.pv-avisos .pv-muestra > * { padding: 0 7px; border: 1px solid #0000001f; border-radius: 999px; background: #ffffffb3; color: inherit; font-size: 11.5px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+.pv-avisos .pv-muestra > button { cursor: pointer; }
+.pv-avisos .pv-muestra > button:hover { background: #fff; text-decoration: underline; }
+/* Avisos largos (balance, auxiliar): uno por fila, se leen de corrido */
+.pv-avisos.lista > * { flex-basis: 100%; min-height: 34px; }
+
+/* Avatar de un nit (avatarNit en nitGenerales.js): foto o iniciales con un color fijo por persona. */
+.pv-avatar { flex: none; display: inline-grid; place-items: center; width: var(--pv-av, 34px); height: var(--pv-av, 34px); border-radius: 50%; overflow: hidden; background: var(--av-fondo, #eff4ff); color: var(--av-tinta, #1d4ed8); font-size: calc(var(--pv-av, 34px) * .38); font-weight: 700; letter-spacing: .02em; line-height: 1; user-select: none; box-shadow: inset 0 0 0 1px #0000000f; }
+.pv-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pv-avatar.chico { --pv-av: 26px; }
+.pv-avatar.grande { --pv-av: 44px; }
+.pv-con-avatar { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pv-con-avatar > div { min-width: 0; }

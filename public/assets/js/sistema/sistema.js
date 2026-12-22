@@ -593,6 +593,30 @@ function openPortafolioERP() {
     });
 }
 
+/**
+ * Comprar envíos: entra a Portafolio ERP con la misma sesión y abre Suscripción con la compra
+ * (canal: email o whatsapp, el que se muestra primero). Si no se puede entrar directo,
+ * usa el enlace de compra de siempre.
+ */
+function comprarEnviosPortafolio(canal) {
+    canal = canal === 'whatsapp' ? 'whatsapp' : 'email';
+    // La ventana se abre ya, con el clic: si se abre después de la respuesta el navegador la bloquea
+    const ventana = window.open('', '_blank');
+    if (ventana) ventana.document.write('<p style="font-family:sans-serif;padding:24px;color:#5d6b82">Entrando a Portafolio ERP…</p>');
+
+    $.ajax({
+        url: base_url + 'login-portafolioerp',
+        method: 'POST',
+        headers: headers,
+        dataType: 'json',
+    }).done((res) => {
+        const url = base_web_erp + res.data + '&abrir=comprar-envios:' + canal;
+        if (ventana) ventana.location.href = url; else window.open(url, '_blank');
+    }).fail(() => {
+        if (ventana) ventana.location.href = '/envios/comprar'; else window.open('/envios/comprar', '_blank');
+    });
+}
+
 function closeAnotherItems(id) {
     let items = document.getElementsByClassName("nav-padre");
     for (let index = 0; index < items.length; index++) {
