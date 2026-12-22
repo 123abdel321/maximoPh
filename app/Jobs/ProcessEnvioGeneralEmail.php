@@ -90,6 +90,27 @@ class ProcessEnvioGeneralEmail implements ShouldQueue
             }
 
             $totalEnviados = 0;
+
+            // Prueba: un correo por copropietario, con sus datos, pero todos al correo de quien prueba
+            $prueba = $this->prueba();
+            if ($prueba) {
+                foreach ($nits as $nit) {
+                    if ($totalEnviados >= $prueba['cantidad']) break;
+                    if (!$this->debeRecibirNotificaciones($nit->id)) continue;
+
+                    $this->enviarEmailIndividual(
+                        $prueba['destino'],
+                        $nit->nombre_completo ?? $nit->razon_social,
+                        null, // no queda en el historial del copropietario: él no lo recibió
+                        $this->archivos,
+                        true
+                    );
+                    $totalEnviados++;
+                }
+                $emailsAdicionales = [];
+                $nits = [];
+            }
+
             // Primero enviar a los Nits
             foreach ($nits as $index => $nit) {
                 // Verificar si debe recibir notificaciones por email (de la tabla inmueble_nits)
@@ -137,6 +158,7 @@ class ProcessEnvioGeneralEmail implements ShouldQueue
                 'tipo' => 'exito',
                 'success' => true,
                 'total_envios' => $totalEnviados,
+                'prueba' => $prueba['destino'] ?? null,
                 'action' => 2
             ]));
 
@@ -149,6 +171,16 @@ class ProcessEnvioGeneralEmail implements ShouldQueue
 
             throw $exception;
         }
+    }
+
+    /** Datos de la prueba, si el envío es una prueba: ['destino' => correo, 'cantidad' => n] */
+    private function prueba(): ?array
+    {
+        $destino = trim((string) ($this->request['prueba_destino'] ?? ''));
+        if ($destino === '' || !filter_var($destino, FILTER_VALIDATE_EMAIL)) {
+            return null;
+        }
+        return ['destino' => $destino, 'cantidad' => max(1, min(100, (int) ($this->request['prueba_cantidad'] ?? 10)))];
     }
 
     /**
@@ -198,16 +230,19 @@ class ProcessEnvioGeneralEmail implements ShouldQueue
     /**
      * Envía un email individual con delay
      */
-    private function enviarEmailIndividual($email, $nombre, $id_nit = null, $url_file = null)
+    private function enviarEmailIndividual($email, $nombre, $id_nit = null, $url_file = null, bool $prueba = false)
     {
+        $asunto = $this->request['asunto'] ?? 'Comunicación Importante';
+
         $emailData = [
             'nombre' => $nombre,
             'mensaje' => $this->request['mensaje'] ?? '',
-            'asunto' => $this->request['asunto'] ?? 'Comunicación Importante',
+            // En la prueba el asunto dice de quién es cada copia, para distinguirlas en la bandeja
+            'asunto' => $prueba ? "[Prueba · {$nombre}] {$asunto}" : $asunto,
         ];
-        
+
         $filterData = [
-            'nombre_completo' => $nombre,
+            'nombre_completo' => $prueba ? "Prueba · {$nombre}" : $nombre,
             'email' => $email
         ];
 

@@ -1214,6 +1214,8 @@ function pintarBotonRedactar() {
 
     $btn.find('span').text(texto);
     $btn.prop('disabled', faltaFiltro || nadie || adjuntoSubiendoRedactar());
+    // La prueba usa los datos de los copropietarios elegidos: sin ninguno no hay nada que probar
+    $('#redactarPrueba').prop('disabled', faltaFiltro || !(a && a.reciben) || adjuntoSubiendoRedactar());
     pintarSaldoRedactar();
 }
 
@@ -1311,7 +1313,8 @@ function validarRedactar() {
     return null;
 }
 
-function enviarRedactarEco() {
+function enviarRedactarEco(prueba = null) {
+    if (prueba && prueba.type) prueba = null; // llamado desde un clic: es el evento, no una prueba
     const error = validarRedactar();
     if (error) {
         agregarToast('error', error[0], error[1]);
@@ -1338,6 +1341,11 @@ function enviarRedactarEco() {
             archivos: plantillaWhatsappRedactar() === 'general_media' ? uploadedFilesNotify : [],
         };
 
+    if (prueba) {
+        data.prueba_destino = prueba.destino;
+        data.prueba_cantidad = prueba.cantidad;
+    }
+
     const $contenido = $modalRedactar().find('.modal-content').addClass('enviando');
     const canal = canalRedactar;
 
@@ -1353,9 +1361,14 @@ function enviarRedactarEco() {
             agregarToast('error', 'No se pudo enviar', res.message || '');
             return;
         }
+        cargarSaldoEco();
+        if (prueba) {
+            // El modal sigue abierto: si la prueba sale bien, se envía de verdad sin volver a redactar
+            agregarToast('exito', 'Prueba en camino', `Te llegarán ${prueba.cantidad} ${email ? 'correos' : 'WhatsApp'} a ${prueba.destino}, cada uno con los datos de un copropietario.`, true);
+            return;
+        }
         $modalRedactar().modal('hide');
         recargarCanalEco(canal, true);
-        cargarSaldoEco();
         agregarToast('exito', 'En camino', res.message || (email ? 'Los correos se están enviando.' : 'Los WhatsApp se están enviando.'), true);
     }).fail((err) => {
         $contenido.removeClass('enviando');
@@ -1364,13 +1377,75 @@ function enviarRedactarEco() {
     });
 }
 
-$(document).on('click', '#sendEmailRedactado, #sendWhatsappRedactado', enviarRedactarEco);
+$(document).on('click', '#sendEmailRedactado, #sendWhatsappRedactado', () => enviarRedactarEco());
+
+/* ---------- Prueba: todos los mensajes a mí, con los datos de cada copropietario ---------- */
+
+$(document).on('click', '#redactarPrueba', function () {
+    const error = validarRedactar();
+    if (error) {
+        agregarToast('error', error[0], error[1]);
+        return;
+    }
+
+    const email = canalRedactar === 'email';
+    const clave = email ? 'redactar_prueba_email' : 'redactar_prueba_whatsapp';
+    const sugerido = localStorage.getItem(clave) || (email ? ($(this).data('email') || '') : '');
+    const reciben = alcanceRedactar ? alcanceRedactar.reciben : 0;
+    const maximo = Math.max(1, Math.min(100, reciben || 1));
+    const opciones = [1, 5, 10, 20, 50, 100].filter((n) => n <= maximo);
+    if (!opciones.includes(maximo)) opciones.push(maximo);
+    const porDefecto = Math.min(10, maximo);
+
+    Swal.fire({
+        title: 'Enviarme una prueba',
+        html: `<div class="nr-prueba">
+                <p>Te llegan a ti, uno por copropietario, con su nombre y sus datos tal como lo recibirían ellos.
+                   A los copropietarios no les llega nada.</p>
+                <label for="redactarPruebaDestino">${email ? 'Tu correo' : 'Tu celular'}</label>
+                <input id="redactarPruebaDestino" type="${email ? 'email' : 'tel'}" value="${$('<i>').text(sugerido).html()}"
+                       placeholder="${email ? 'tucorreo@ejemplo.com' : '3001234567'}" autocomplete="off">
+                <label for="redactarPruebaCantidad">¿Cuántos?</label>
+                <select id="redactarPruebaCantidad">
+                    ${opciones.map((n) => `<option value="${n}" ${n === porDefecto ? 'selected' : ''}>${n} ${n === 1 ? (email ? 'correo' : 'mensaje') : (email ? 'correos' : 'mensajes')}${n === reciben ? ' (todos)' : ''}</option>`).join('')}
+                </select>
+                <small><i class="fas fa-coins"></i> Cada mensaje de prueba gasta saldo como un envío normal.</small>
+            </div>`,
+        showCancelButton: true,
+        confirmButtonText: 'Enviarme la prueba',
+        cancelButtonText: 'Cancelar',
+        reverseButtons: true,
+        focusConfirm: false,
+        preConfirm: () => {
+            let destino = $('#redactarPruebaDestino').val().trim();
+            if (email) {
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destino)) {
+                    Swal.showValidationMessage('Escribe un correo válido.');
+                    return false;
+                }
+            } else {
+                destino = destino.replace(/\D/g, '').replace(/^57(?=3\d{9}$)/, '');
+                if (!/^3\d{9}$/.test(destino)) {
+                    Swal.showValidationMessage('Escribe un celular de 10 dígitos, por ejemplo 3001234567.');
+                    return false;
+                }
+            }
+            return { destino, cantidad: Number($('#redactarPruebaCantidad').val()) };
+        },
+    }).then((r) => {
+        if (!r.isConfirmed) return;
+        localStorage.setItem(clave, r.value.destino);
+        enviarRedactarEco(r.value);
+    });
+});
 
 channelEmailGeneral.bind('notificaciones', function(data) {
     cargarSaldoEco();
     if (data.tipo == 'exito') {
-        let mensaje = `Total enviados: ${data.total_envios}`;
-        agregarToast('exito', 'Envíos terminados', mensaje, true);
+        let mensaje = data.prueba
+            ? `Se enviaron ${data.total_envios} de prueba a ${data.prueba}.`
+            : `Total enviados: ${data.total_envios}`;
+        agregarToast('exito', data.prueba ? 'Prueba enviada' : 'Envíos terminados', mensaje, true);
         if (data.message) agregarToast('error', 'Envíos sin salir', data.message);
     } else {
         const errorMessage = data.message || 'Falló el envío';

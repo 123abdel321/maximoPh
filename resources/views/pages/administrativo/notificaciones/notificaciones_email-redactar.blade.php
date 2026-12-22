@@ -74,7 +74,14 @@
     .nr[data-canal="email"] .pv-btn[data-solo="email"], .nr[data-canal="whatsapp"] .pv-btn[data-solo="whatsapp"] { display: inline-flex; }
 
     .nr #sendEmailRedactadoLoading { display: none; }
-    .nr.enviando .modal-footer .pv-btn[data-solo] { display: none; }
+    .nr.enviando .modal-footer .pv-btn[data-solo], .nr.enviando #redactarPrueba { display: none; }
+
+    /* Ventana de la prueba */
+    .nr-prueba { text-align: left; font-size: 13.5px; color: #475467; }
+    .nr-prueba p { margin: 0 0 12px; }
+    .nr-prueba label { display: block; margin: 10px 0 4px; font-size: 12.5px; font-weight: 600; color: #101828; }
+    .nr-prueba input, .nr-prueba select { width: 100%; height: 38px; padding: 6px 10px; border: 1px solid #d0d5dd; border-radius: 7px; font-size: 14px; }
+    .nr-prueba small { display: block; margin-top: 10px; font-size: 12px; color: #667085; }
     .nr.enviando #sendEmailRedactadoLoading { display: inline-flex; }
 
     @media (max-width: 767px) {
@@ -218,6 +225,7 @@
             <div class="modal-footer">
                 <span class="nr-saldo" id="redactarSaldo"></span>
                 <button type="button" class="pv-btn" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" id="redactarPrueba" class="pv-btn" data-email="{{ auth()->user()->email ?? '' }}" title="Te llegan a ti, cada uno con los datos de un copropietario"><i class="fas fa-flask"></i> Enviarme una prueba</button>
                 <button type="button" id="sendEmailRedactado" class="pv-btn principal" data-solo="email"><i class="fas fa-paper-plane"></i> <span>Enviar correo</span></button>
                 <button type="button" id="sendWhatsappRedactado" class="pv-btn principal" data-solo="whatsapp"><i class="fab fa-whatsapp"></i> <span>Enviar WhatsApp</span></button>
                 <button type="button" id="sendEmailRedactadoLoading" class="pv-btn principal" disabled><i class="fas fa-spinner fa-spin"></i> Enviando…</button>

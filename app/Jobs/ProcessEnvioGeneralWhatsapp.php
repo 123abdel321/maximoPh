@@ -120,6 +120,21 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
 
             $whatsappIndex = 0;
 
+            // Prueba: un WhatsApp por copropietario, con sus datos, pero todos al celular de quien prueba
+            $prueba = $this->prueba();
+            if ($prueba) {
+                foreach ($nits as $nit) {
+                    if ($whatsappIndex >= $prueba['cantidad'] || $this->sinSaldoEco) break;
+
+                    $inmuebleNit = DB::connection('max')->table('inmueble_nits AS IN')->where('IN.id_nit', $nit->id)->first();
+                    if ($inmuebleNit && !$inmuebleNit->enviar_notificaciones_mail) continue;
+
+                    if ($this->enviarWhatsappIndividual($prueba['destino'], $nit, true)) $whatsappIndex++;
+                }
+                $nits = [];
+                $numerosAdicionales = [];
+            }
+
             // Primero enviar a los Nits
             foreach ($nits as $index => $nit) {
 
@@ -152,7 +167,7 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
             }
 
             $urlEventoNotificacion = $this->empresa->token_db_maximo.'_'.$this->id_usuario;
-            event(new PrivateMessageEvent('facturacion-email-'.$urlEventoNotificacion, $this->avisoEco($whatsappIndex)));
+            event(new PrivateMessageEvent('facturacion-email-'.$urlEventoNotificacion, $this->avisoEco($whatsappIndex) + ['prueba' => $prueba['destino'] ?? null]));
 
         } catch (Exception $exception) {
             Log::error('ProcessEnvioGeneralEmail Error', [
@@ -201,15 +216,14 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
     /**
      * Envía un WhatsApp individual. Devuelve si Eco lo aceptó.
      */
-    private function enviarWhatsappIndividual($whatsapp, $nit): bool
+    private function enviarWhatsappIndividual($whatsapp, $nit, bool $prueba = false): bool
     {
         $whatsappData = $this->buildTemplateParameters($nit);
 
-        $nombreCompleto = '';
-
         $filterData = [
-            'id_nit' => $nit?->id,
-            'nombre_completo' => $nit?->nombre_completo,
+            // La prueba no queda en el historial del copropietario: él no la recibió
+            'id_nit' => $prueba ? null : $nit?->id,
+            'nombre_completo' => $prueba ? 'Prueba · ' . ($nit?->nombre_completo ?? '') : $nit?->nombre_completo,
             'apartamentos' => $nit?->apartamentos,
             'telefono' => $whatsapp
         ];
@@ -223,6 +237,17 @@ class ProcessEnvioGeneralWhatsapp implements ShouldQueue
         );
 
         return $this->aceptadoPorEco($sender->setToken($this->ecoToken)->send());
+    }
+
+    /** Datos de la prueba, si el envío es una prueba: ['destino' => celular de 10 dígitos, 'cantidad' => n] */
+    private function prueba(): ?array
+    {
+        $destino = preg_replace('/\D/', '', (string) ($this->request['prueba_destino'] ?? ''));
+        if (strlen($destino) === 12 && str_starts_with($destino, '57')) $destino = substr($destino, 2);
+        if (strlen($destino) !== 10) {
+            return null;
+        }
+        return ['destino' => $destino, 'cantidad' => max(1, min(100, (int) ($this->request['prueba_cantidad'] ?? 10)))];
     }
 
     public function failed($exception)

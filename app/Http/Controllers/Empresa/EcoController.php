@@ -170,7 +170,10 @@ class EcoController extends Controller
                 'mensaje' => 'required|string|max:1000',
                 'plantilla' => 'required|in:general_text,general_media',
                 'numeros' => 'nullable|string',
-                'archivos' => 'nullable|array'
+                'archivos' => 'nullable|array',
+                // Prueba: todos los mensajes llegan a este celular, cada uno con los datos de un copropietario
+                'prueba_destino' => ['nullable', 'regex:/^(57)?3\\d{9}$/'],
+                'prueba_cantidad' => 'nullable|integer|min:1|max:100',
             ];
 
             $validator = Validator::make($request->all(), $rules, $this->messages);

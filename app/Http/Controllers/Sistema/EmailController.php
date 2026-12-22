@@ -154,6 +154,9 @@ class EmailController extends Controller
     {
         $rules = [
             'mensaje' => 'required',
+            // Prueba: todos los correos llegan a este correo, cada uno con los datos de un copropietario
+            'prueba_destino' => 'nullable|email',
+            'prueba_cantidad' => 'nullable|integer|min:1|max:100',
             // 'asunto' => 'required',
         ];
         
