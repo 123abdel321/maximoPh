@@ -27,6 +27,7 @@ class PuenteErpController extends Controller
         'cedulas_nits read', 'inmueble read', 'concepto_facturacion read', 'cuotas_multas read', 'recibo read',
         'pagotransferencia read', 'cartera read', 'estadisticas read', 'impuestos_iva read', 'usuarios read',
         'entorno read', 'email read', 'notificaciones read', 'familia terceros', 'porteria eventos', 'pqrsf responder',
+        'documentogeneral read',
     ];
 
     /** Lo único que se puede pedir, y con qué permiso (basta uno; vacío = cualquier usuario de la empresa). */
@@ -39,15 +40,21 @@ class PuenteErpController extends Controller
         'PUT nit' => ['cedulas_nits update'],
         'DELETE nit' => ['cedulas_nits delete'],
         'GET vendedores/combo' => ['cedulas_nits read'],
-        'GET plan-cuenta/combo-cuenta' => ['entorno read'],
+        'GET plan-cuenta/combo-cuenta' => ['entorno read', 'documentogeneral read'],
         'GET forma-pago/combo-forma-pago' => ['entorno read', 'recibo read'],
-        'GET centro-costos/combo-centro-costo' => ['zona read', 'impuestos_iva read'],
-        'GET comprobantes/combo-comprobante' => ['recibo read'],
-        'GET consecutivo' => ['recibo read'],
-        'GET existe-factura' => ['recibo read'],
+        'GET centro-costos/combo-centro-costo' => ['zona read', 'impuestos_iva read', 'documentogeneral read'],
+        'GET comprobantes/combo-comprobante' => ['recibo read', 'documentogeneral read'],
+        'GET consecutivo' => ['recibo read', 'documentogeneral read'],
+        'GET existe-factura' => ['recibo read', 'documentogeneral read'],
         'GET extracto-anticipos' => ['recibo read'],
         'GET recibos' => ['recibo read'],
         'POST recibos' => ['recibo read'],
+        'POST recibos-movimiento' => ['recibo read'],
+        // Captura de documentos generales
+        'GET documentos' => ['documentogeneral read'],
+        'POST documentos' => ['documentogeneral read'],
+        'GET documentos-facturas-pendientes' => ['documentogeneral read'],
+        'GET documentos-resumen-comprobante' => ['documentogeneral read'],
         'GET extracto' => ['cartera read'],
         'GET cartera' => ['cartera read'],
         'GET cartera-show' => ['cartera read'],
@@ -85,13 +92,52 @@ class PuenteErpController extends Controller
             return $this->error('La empresa no está enlazada con Portafolio ERP.', 422);
         }
 
-        return $this->enviar($request, $ruta, $cuerpo, $empresa);
+        [$cuerpo, $consulta] = $this->sinEditarGrabados($request, $usuario, $peticion, $cuerpo);
+        $respuesta = $this->enviar($request, $ruta, $cuerpo, $empresa, $consulta);
+
+        // Un consecutivo ya usado abre ese documento: sin el permiso de editar no se entrega
+        if ($peticion === 'GET documentos' && !$usuario->can('documentogeneral update')) {
+            $datos = json_decode($respuesta->getContent(), true);
+            if (!empty($datos['data'])) {
+                return $this->error('Ese consecutivo ya está grabado y no tienes permiso para editar documentos. Usa el consecutivo que propone el sistema.', 200);
+            }
+        }
+
+        return $respuesta;
     }
 
-    private function enviar(Request $request, string $ruta, string $cuerpo, Empresa $empresa)
+    /**
+     * La llave de Portafolio puede editar cualquier recibo o documento ya grabado. Sin el permiso de Máximo
+     * se le quita a la petición lo que abre o reemplaza uno grabado: lo que queda es una captura nueva.
+     * [cuerpo, query string]
+     */
+    private function sinEditarGrabados(Request $request, User $usuario, string $peticion, string $cuerpo): array
+    {
+        $consulta = $request->server('QUERY_STRING');
+        $puedeRecibos = $usuario->can('recibo update');
+
+        if ($peticion === 'GET recibos' && !$puedeRecibos) {
+            // consecutivo e id_recibo solo sirven para abrir un recibo grabado
+            $consulta = http_build_query($request->except(['id_recibo', 'consecutivo']));
+        }
+
+        $campos = match (true) {
+            in_array($peticion, ['POST recibos', 'POST recibos-movimiento']) && !$puedeRecibos => ['id_recibo' => null],
+            $peticion === 'POST documentos' && !$usuario->can('documentogeneral update') => ['editing_documento' => '0'],
+            default => [],
+        };
+        if ($campos) {
+            $datos = json_decode($cuerpo, true);
+            if (is_array($datos)) $cuerpo = json_encode(array_merge($datos, $campos));
+        }
+
+        return [$cuerpo, $consulta];
+    }
+
+    private function enviar(Request $request, string $ruta, string $cuerpo, Empresa $empresa, ?string $consulta = null)
     {
         // Los parámetros viajan tal cual llegaron: DataTables y los buscadores dependen de su forma exacta
-        $consulta = $request->server('QUERY_STRING');
+        $consulta ??= $request->server('QUERY_STRING');
         $url = self::URL . $ruta . ($consulta ? '?' . $consulta : '');
 
         try {

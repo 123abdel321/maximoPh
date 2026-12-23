@@ -1,16 +1,15 @@
-<table id="reciboTable" class="table table-bordered display table-captura-recibo responsive" width="100%">
+<table id="reciboTable" class="table rc-grilla">
     <thead>
         <tr>
-            <th style="border-radius: 15px 0px 0px 0px !important;">Cuenta</th>
-            <th>Nombre</th>
-            <th>Fecha</th>
-            <th>Días</th>
-            <th>Mora</th>
-            <th>Factura</th>
-            <th>Saldo</th>
-            <th>Valor recibido</th>
-            <th>Nuevo saldo</th>
-            <th style="border-radius: 0px 15px 0px 0px !important;">Concepto</th>
+            <th class="rc-factura">Factura</th>
+            <th class="rc-cuenta">Cuenta</th>
+            <th class="rc-fecha">Fecha</th>
+            <th class="rc-mora">Mora</th>
+            <th class="der rc-saldo">Saldo</th>
+            <th class="der rc-valor">Valor recibido</th>
+            <th class="der rc-saldo">Nuevo saldo</th>
+            <th class="rc-concepto">Concepto</th>
         </tr>
     </thead>
+    <tbody></tbody>
 </table>

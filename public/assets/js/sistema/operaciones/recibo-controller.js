@@ -1,1087 +1,631 @@
-var fecha = null;
-var recibo_table = null;
-var calculandoRow = false;
-var guardandoRecibo = false;
-var recibo_table_pagos = null;
-var validarFacturaRecibo = null;
-var totalAnticiposRecibo = 0;
-var $comboNitRecibos = null;
-var $comboComprobanteRecibos = null;
+/* ============================================================
+   Captura de recibos de caja (la misma de Portafolio ERP).
+   Todo se pide a Portafolio por el puente de Máximo (base_url_erp): la llave de la empresa no llega al navegador.
+   Al elegir el inmueble o propietario se cargan sus facturas. Lo recibido se escribe factura por factura o en "Total recibido",
+   que se reparte desde la más vieja; lo que sobra queda como anticipo.
+   Con el permiso de editar, escribir un consecutivo y presionar Enter abre ese recibo.
+   ============================================================ */
+(function (window, $) {
+    'use strict';
 
-function reciboInit () {
-    fecha = dateNow.getFullYear()+'-'+("0" + (dateNow.getMonth() + 1)).slice(-2)+'-'+("0" + (dateNow.getDate())).slice(-2);
-    $('#fecha_manual_recibo').val(fecha);
+    const TIPO_ANTICIPO_CLIENTES = 8;
+    const AUTO = ['', 'CANCELO DEUDA', 'ABONO DEUDA', 'ANTICIPO RECIBO'];
+    const MENSAJE_INICIAL = '<i class="fas fa-file-invoice-dollar"></i>Elige el inmueble o propietario para ver lo que debe.';
 
-    recibo_table = $('#reciboTable').DataTable({
-        dom: '',
-        paging: false,
-        responsive: false,
-        processing: true,
-        serverSide: true,
-        deferLoading: 0,
-        initialLoad: false,
-        language: lenguajeDatatable,
-        sScrollX: "100%",
-        scrollX: true,
-        ordering: false,
-        ajax:  {
-            type: "GET",
-            headers: headersERP,
-            url: base_url_erp + 'recibos',
-            data: function ( d ) {
-                d.id_nit = $('#id_nit_recibo_hide').val();
-                d.fecha_manual = $('#fecha_manual_recibo').val();
-                d.orden_cuentas = ordenCuentas
-            }
-        },
-        columns: [
-            {"data":'codigo_cuenta'},
-            {
-                "data": function (row, type, set, col){
-                    if (!row.cuenta_recibo) {
-                        return 'ANTICIPOS: '+row.nombre_cuenta;
-                    }
-                    return row.nombre_cuenta;
-                }, className: 'dt-body-left'
-            },
-            {"data":'fecha_manual', className: 'dt-body-left'},
-            {"data":'plazo', className: 'dt-body-right'},
-            {"data":'dias_cumplidos', className: 'dt-body-right'},
-            {//DOCUMENTO REFERENCIA
-                "data": function (row, type, set, col){
-                    if (row.cuenta_recibo) {
-                        return row.documento_referencia;
-                    }
-                    var isValid = row.documento_referencia ? 'is-valid' : '';
-                    return `
-                        <div class="input-group">
-                            <input type="text" class="form-control ${isValid} form-control-sm" style="text-align: right; height: 25px; border-radius: 7px; padding: 5px;" id="recibo_documentorefe_${row.id}" onkeypress="changeDocumentoRefeReciboRow(${row.id}, event)" onfocusout="focusOutDocumentoReferencia(${row.id})" value="${row.documento_referencia}" style="min-width: 100px;">
-                            <i class="fa fa-spinner fa-spin fa-fw documento-load" id="documentorecibo_load_${row.id}" style="display: none; position: absolute; color: #76b2b2; margin-left: 2px; margin-top: 5px; z-index: 99;"></i>
-                            <div class="valid-feedback info-factura" style="margin-top: -5px;"></div>
-                            <div class="invalid-feedback info-factura" style="margin-top: -5px;">Factura existente</div>
-                        </div>
-                    `;
-                }, className: 'dt-body-left'
-            },
-            {"data":'saldo', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right'},
-            {//VALOR RECIBIDO
-                "data": function (row, type, set, col){
-                    if (row.cuenta_recibo == 'sin_deuda') {
-                        return
-                    }
-                    return `<input type="text" data-type="currency" class="form-control form-control-sm" style="min-width: 100px; text-align: right; padding: 0.05rem 0.5rem !important;" id="recibo_valor_${row.id}" value="${new Intl.NumberFormat("ja-JP").format(row.valor_recibido)}" onkeypress="changeValorRecibidoReciboRow(${row.id}, event)" onfocusout="focusOutValorReciboRow(${row.id})" onfocus="focusValorRecibido(${row.id})" style="min-width: 100px;">`;
-                }
-            },
-            {"data":'nuevo_saldo', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right'},
-            {//CONCEPTO
-                "data": function (row, type, set, col){
-                    if (row.cuenta_recibo == 'sin_deuda') {
-                        return
-                    }
-                    return `<input type="text" class="form-control form-control-sm" id="recibo_concepto_${row.id}" placeholder="SIN OBSERVACIÓN" value="${row.concepto}" onkeypress="changeConceptoReciboRow(${row.id}, event)" style="width: 150px !important; padding: 0.05rem 0.5rem !important;" onfocus="this.select();">`;
-                }
-            }
-        ],
-        'rowCallback': function(row, data, index){
-            if (data.cuenta_recibo == 'sin_deuda') {
-                $('td', row).css('background-color', 'rgb(11 177 158)');
-                $('td', row).css('font-weight', 'bold');
-                $('td', row).css('color', 'white');
-                return;
-            }
-            if(!data.cuenta_recibo) {
-                $('td', row).css('background-color', 'rgb(64 164 209 / 21%)');
-                return;
-            }
-        },
-        initComplete: function () {
-            $('#reciboTable').on('draw.dt', function() {
-                $("input[data-type='currency']").on({
-                    keyup: function(event) {
-                        if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                            formatCurrency($(this));
-                        }
-                    },
-                    blur: function() {
-                        formatCurrency($(this), "blur");
-                    }
-                });
-            });
-        }
-    });
+    const estado = {};
+    const formato = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    recibo_table_pagos = $('#reciboFormaPago').DataTable({
-        dom: '',
-        paging: false,
-        responsive: false,
-        processing: true,
-        serverSide: true,
-        deferLoading: 0,
-        initialLoad: false,
-        language: lenguajeDatatable,
-        sScrollX: "100%",
-        scrollX: true,
-        ordering: false,
-        ajax:  {
-            type: "GET",
-            headers: headersERP,
-            data: {
-                type: 'ventas'
-            },
-            url: base_url_erp + 'forma-pago/combo-forma-pago',
-        },
-        columns: [
-            {"data":'nombre'},
-            {"data": function (row, type, set){
-                var anticipos = false;
-                var className = '';
-                if (row.cuenta.tipos_cuenta.length > 0) {
-                    var tiposCuentas = row.cuenta.tipos_cuenta;
-                    for (let index = 0; index < tiposCuentas.length; index++) {
-                        const tipoCuenta = tiposCuentas[index];
-                        if (tipoCuenta.id_tipo_cuenta == 8) {
-                            anticipos = true;
-                            className = 'anticipos'
-                        }
-                    }
-                }
-                return `<input type="text" data-type="currency" class="form-control form-control-sm ${className}" style="text-align: right; font-size: larger;" value="0" onfocus="focusFormaPagoRecibo(${row.id}, ${anticipos})" onfocusout="calcularRecibosPagos(${row.id})" onkeypress="changeFormaPagoRecibo(${row.id}, event, ${anticipos})" id="recibo_forma_pago_${row.id}">`;
-            }},
-        ],
-        initComplete: function () {
-            $('#reciboFormaPago').on('draw.dt', function() {
-                $("input[data-type='currency']").on({
-                    keyup: function(event) {
-                        if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                            formatCurrency($(this));
-                        }
-                    },
-                    blur: function() {
-                        formatCurrency($(this), "blur");
-                    }
-                });
-            });
-        }
-    });
+    const pesos = (n) => formato.format(Math.abs(n) < 0.005 ? 0 : n);
+    const redondo = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    const numero = (v) => Math.max(0, redondo(stringToNumberFloat(v)));
+    const elemento = (id) => document.getElementById(id);
+    const pvTexto = window.pvTexto || ((v) => $('<i>').text(v == null ? '' : v).html().replace(/"/g, '&quot;'));
 
-    $comboNitRecibos = $('#id_nit_recibo').select2({
-        theme: 'bootstrap-5',
-        delay: 250,
-        placeholder: "Seleccione un nit",
-        language: {
-            noResults: function() {
-                return "No hay resultado";        
-            },
-            searching: function() {
-                return "Buscando..";
-            },
-            inputTooShort: function () {
-                return "Por favor introduce 1 o más caracteres";
-            }
-        },
-        ajax: {
-            url: 'api/inmueble-combo',
-            headers: headers,
-            dataType: 'json',
-            data: function (params) {
-                var query = {
-                    search: params.term
-                }
-                return query;
-            },
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            },
-        },
-        templateResult: formatInmuebleRecibo,
-        templateSelection: formatInmuebleReciboSelection
-    });
-    
-    $comboComprobanteRecibos= $('#id_comprobante_recibo').select2({
-        theme: 'bootstrap-5',
-        delay: 250,
-        ajax: {
-            url: base_url_erp + 'comprobantes/combo-comprobante',
-            headers: headersERP,
-            data: function (params) {
-                var query = {
-                    q: params.term,
-                    tipo_comprobante: 0,
-                    _type: 'query'
-                }
-                return query;
-            },
-            dataType: 'json',
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            }
-        }
-    });
-
-    if (comprobantesRecibos && comprobantesRecibos.length == 1) {
-        var dataComprobante = {
-            id: comprobantesRecibos[0].id,
-            text: comprobantesRecibos[0].codigo + ' - ' + comprobantesRecibos[0].nombre
-        };
-        var newOption = new Option(dataComprobante.text, dataComprobante.id, false, false);
-        $comboComprobanteRecibos.append(newOption).trigger('change');
-        $comboComprobanteRecibos.val(dataComprobante.id).trigger('change');
-    }
-
-    loadFormasPagoRecibos();
-}
-
-function formatInmuebleRecibo (inmueble) {
-
-    if (inmueble.loading) return inmueble.text;
-
-    var persona = '';
-
-    if (inmueble && inmueble.personas && inmueble.personas.length) {
-        persona = ' - ' + inmueble.personas[0].nit.nombre_completo
-    }
-
-    return inmueble.text + persona;
-}
-
-function formatInmuebleReciboSelection (inmueble) {
-    var persona = '';
-
-    if (inmueble && inmueble.personas && inmueble.personas.length) {
-        persona = ' - ' + inmueble.personas[0].nit.nombre_completo
-    }
-
-    return inmueble.text + persona;
-}
-
-$(document).on('change', '#id_comprobante_recibo', function () {
-    consecutivoSiguienteRecibo();
-});
-
-$(document).on('click', '#iniciarCapturaRecibo', function () {
-    $('#iniciarCapturaRecibo').hide();
-    $('#iniciarCapturaReciboLoading').show();
-    recibo_table.ajax.reload(function () {
-        $('#iniciarCapturaRecibo').show();
-        $('#cancelarCapturaRecibo').show();
-        $('#crearCapturaReciboDisabled').show();
-        $('#iniciarCapturaReciboLoading').hide();
-        loadAnticiposRecibo();
-        mostrarValoresRecibos();
-        var [totalSaldo, totalAbonos, totalAnticipos] = totalValoresRecibos();
-        $("#total_abono_recibo").val(new Intl.NumberFormat("ja-JP").format(totalSaldo));
-        setTimeout(function(){
-            $("#total_abono_recibo").focus();
-            $("#total_abono_recibo").select();
-        },80);
-    });
-});
-
-$(document).on('click', '#cancelarCapturaRecibo', function () {
-    cancelarRecibo();
-});
-
-$(document).on('click', '#crearCapturaRecibo', function () {
-    saveRecibo();
-});
-
-function saveRecibo() {
-    $('#iniciarCapturaRecibo').hide();
-    $('#cancelarCapturaRecibo').hide();
-    $('#crearCapturaRecibo').hide();
-    $('#iniciarCapturaReciboLoading').show();
-
-    let data = {
-        pagos: getRecibosPagos(),
-        movimiento: getMovimientoRecibo(),
-        id_nit: $("#id_nit_recibo_hide").val(),
-        id_comprobante: $("#id_comprobante_recibo").val(),
-        fecha_manual: $("#fecha_manual_recibo").val(),
-        consecutivo: $("#documento_referencia_recibo").val(),
-    }
-
-    disabledFormasPagoRecibo();
-
-    $.ajax({
-        url: base_url_erp + 'recibos',
-        method: 'POST',
-        data: JSON.stringify(data),
-        headers: headersERP,
-        dataType: 'json',
-    }).done((res) => {
-        cancelarRecibo();
-        consecutivoSiguienteRecibo();
-        $('#iniciarCapturaRecibo').show();
-        $('#iniciarCapturaReciboLoading').hide();
-        agregarToast('exito', 'Creación exitosa', 'Recibo creado con exito!', true);
-
-        var url = base_web_erp + 'recibos-print';
-        url+= '?token_db='+localStorage.getItem("token_db_portafolio");
-        url+= '&id='+res.impresion;
-        
-        guardandoRecibo = false
-        if(res.impresion) {
-            window.open(url, '_blank');
-        }
-    }).fail((err) => {
-        consecutivoSiguienteRecibo();
-        $('#iniciarCapturaRecibo').show();
-        $('#cancelarCapturaRecibo').show();
-        $('#crearCapturaRecibo').show();
-        $('#iniciarCapturaReciboLoading').hide();
-
-        var mensaje = err.responseJSON.message;
-        var errorsMsg = "";
-        for (field in mensaje) {
-            var errores = mensaje[field];
-            for (campo in errores) {
-                errorsMsg += field+": "+errores[campo]+" <br>";
-            }
-            
-        };
-        agregarToast('error', 'Creación errada', errorsMsg);
-    });
-}
-
-function getRecibosPagos() {
-    var data = [];
-
-    var dataReciboPagos = recibo_table_pagos.rows().data();
-
-    if(!dataReciboPagos.length > 0) return data;
-
-    for (let index = 0; index < dataReciboPagos.length; index++) {
-        const dataPagoCompra = dataReciboPagos[index];
-        var pagoRecibo = stringToNumberFloat($('#recibo_forma_pago_'+dataPagoCompra.id).val());
-        if (pagoRecibo > 0) {
-            data.push({
-                id: dataPagoCompra.id,
-                valor: pagoRecibo
-            });
-        }
-    }
-
-    return data;
-}
-
-function getMovimientoRecibo() {
-    var data = [];
-    var dataRecibos = recibo_table.rows().data();
-
-    if(!dataRecibos.length) return data;
-
-    for (let index = 0; index < dataRecibos.length; index++) {
-        var recibo = dataRecibos[index];
-
-        if (recibo.valor_recibido) {
-            data.push(recibo);
-        }
-    }
-    return data;
-}
-
-function cancelarRecibo() {
-    $comboNitRecibos.val(0).trigger('change');
-    var totalRows = recibo_table.rows().data().length;
-    totalAnticiposRecibo = 0;
-
-    if(recibo_table.rows().data().length){
-        recibo_table.clear([]).draw();
-        recibo_table.row(0).remove().draw();
-        mostrarValoresRecibos();
-        var countE = new CountUp('total_faltante_recibo', 0, 0, 2, 0.5);
-            countE.start();
-    }
-
-    clearFormasPagoRecibo();
-    $('#total_abono_recibo').val('0.00');
-    $('#saldo_anticipo_recibo').val('0');
-    $('#recibo_anticipo_disp').text('0');
-    $('#crearCapturaRecibo').hide();
-    $('#cancelarCapturaRecibo').hide();
-    $('#input_anticipos_recibo').hide();
-    $('#recibo_anticipo_disp_view').hide();
-    $('#crearCapturaReciboDisabled').hide();
-}
-
-function clearFormasPagoRecibo() {
-    var dataFormasPago = recibo_table_pagos.rows().data();
-
-    if (dataFormasPago.length) {
-        for (let index = 0; index < dataFormasPago.length; index++) {
-            var formaPago = dataFormasPago[index];
-            $('#recibo_forma_pago_'+formaPago.id).val(0);
-        }
-    }
-}
-
-function changeTotalAbonoRecibo(event) {
-    var dataRecibos = recibo_table.rows().data();
-    if(event.keyCode == 13 && dataRecibos.length) {
-        var totalAbono = stringToNumberFloat($('#total_abono_recibo').val());
-        var dataAnticipo = {
-            'index': null,
-            'recibo': null
-        };
-        var totalSaldo = 0;
-
-        for (let index = 0; index < dataRecibos.length; index++) {
-            var recibo = dataRecibos[index];
-
-            if (!recibo.cuenta_recibo) {
-                if (!dataAnticipo.recibo) {
-                    dataAnticipo.index = index;
-                    dataAnticipo.recibo = recibo;
-                }
-                continue;
-            }
-
-            if (recibo.cuenta_recibo == "sin_deuda") continue;
-
-            if (totalAbono <= 0) {
-                recibo.valor_recibido = 0;
-                recibo.nuevo_saldo = recibo.saldo;
-            } else {
-                totalSaldo+= parseFloat(recibo.saldo);
-                if (recibo.saldo >= totalAbono) {
-                    recibo.valor_recibido = totalAbono;
-                    recibo.nuevo_saldo = recibo.saldo - totalAbono;
-                    totalAbono = 0;
-                } else if (totalAbono >= recibo.saldo) {
-                    recibo.valor_recibido = recibo.saldo;
-                    recibo.nuevo_saldo = 0;
-                    totalAbono-= recibo.saldo;
-                }
-            }
-
-            if (!recibo.concepto && recibo.valor_recibido > 0) {
-                if (recibo.nuevo_saldo == 0) recibo.concepto = 'CANCELO DEUDA';
-                else recibo.concepto = 'ABONO DEUDA';
-            }
-
-            recibo_table.row(index).data(recibo);
-            $("input[data-type='currency']").on({
-                keyup: function(event) {
-                    if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                        formatCurrency($(this));
-                    }
-                },
-                blur: function() {
-                    formatCurrency($(this), "blur");
-                }
-            });
-        }
-
-        if (totalAbono) {
-            
-            dataAnticipo.recibo.nuevo_saldo = totalAbono;
-            dataAnticipo.recibo.valor_recibido = totalAbono;
-            dataAnticipo.recibo.documento_referencia = $('#documento_referencia_recibo').val();
-            dataAnticipo.recibo.concepto = "ANTICIPO RECIBO";
-            totalSaldo+= parseFloat(totalAbono);
-            totalAbono = 0;
-            recibo_table.row(dataAnticipo.index).data(dataAnticipo.recibo);
-            $("input[data-type='currency']").on({
-                keyup: function(event) {
-                    if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                        formatCurrency($(this));
-                    }
-                },
-                blur: function() {
-                    formatCurrency($(this), "blur");
-                }
-            });
-        }
-        
-        mostrarValoresRecibos();
-        
-        var dataPagoRecibo = recibo_table_pagos.rows().data();
-        if(dataPagoRecibo.length) {
-            focusFormaPagoRecibo(dataPagoRecibo[0].id);
-        }
-    }
-}
-
-$(document).on('change', '#id_nit_recibo', function () {
-    let data = $('#id_nit_recibo').select2('data')[0];
-    if (data) {
-        // console.log(data.personas[0].id_nit);
-        $("#id_nit_recibo_hide").val(data.id);
-        document.getElementById('iniciarCapturaRecibo').click();
-    }
-});
-
-function changeConceptoReciboRow(idRow, event) {
-    if (!idRow) return;
-
-    if (event.keyCode == 13) {
-        var concepto = $("#recibo_concepto_"+idRow).val();
-        var data = getDataById(idRow, recibo_table);
-        data.concepto = concepto;
-        recibo_table.row(idRow-1).data(data);
-        $("input[data-type='currency']").on({
-            keyup: function(event) {
-                if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                    formatCurrency($(this));
-                }
-            },
-            blur: function() {
-                formatCurrency($(this), "blur");
-            }
+    function limpiarEstado() {
+        Object.assign(estado, {
+            filas: [], formasPago: estado.formasPago || [], anticipos: [], edit: null, sugerido: null,
+            cargado: false, bloqueado: false, guardando: false, turno: 0, turnoConsecutivo: 0,
         });
     }
-}
 
-function mostrarValoresRecibos() {
-    
-    var [totalSaldo, totalAbonos, totalAnticipos] = totalValoresRecibos();
-
-    if (totalAnticipos) {
-        $('#recibo_anticipo_view').show();
-    } else {
-        $('#recibo_anticipo_view').hide();
+    function error(err, titulo) {
+        if (err && err.statusText === 'abort') return;
+        const mensaje = err?.responseJSON?.message || 'No hay conexión con el servidor. Intenta de nuevo.';
+        agregarToast('error', titulo, arreglarMensajeError(mensaje));
     }
 
-    if ((totalAbonos+totalAnticipos)) disabledFormasPagoRecibo(false);
-    else disabledFormasPagoRecibo();
-
-    var [totalPagos, totalCXP] = totalFormasPagoRecibos();
-
-    var countA = new CountUp('recibo_abono', 0, totalAbonos, 2, 0.5);
-        countA.start();
-
-    var countB = new CountUp('recibo_saldo', 0, totalSaldo, 2, 0.5);
-        countB.start();
-
-    var countC = new CountUp('recibo_anticipo', 0, totalAnticipos, 2, 0.5);
-        countC.start();
-
-    var countD = new CountUp('recibo_total', 0, totalSaldo - totalAbonos, 2, 0.5);
-        countD.start();
-
-    if (!totalSaldo && !totalAbonos && !totalAnticipos) {
-        var countE = new CountUp('total_faltante_recibo', 0, 0, 2, 0.5);
-            countE.start();
-    } else {
-        var countE = new CountUp('total_faltante_recibo', 0, (totalAbonos + totalAnticipos) - (totalPagos + totalCXP), 2, 0.5);
-            countE.start();
-    }
-
-    if (!((totalAbonos + totalAnticipos) - (totalPagos + totalCXP))) {
-        $('#crearCapturaRecibo').show();
-        $('#crearCapturaReciboDisabled').hide();
-    } else {
-        $('#crearCapturaRecibo').hide();
-        $('#crearCapturaReciboDisabled').show();
-    }
-}
-
-function actualizarTotalAbono() {
-    var dataRecibos = recibo_table.rows().data();
-    var totalAbonos = 0;
-
-    for (let index = 0; index < dataRecibos.length; index++) {
-        var recibo = dataRecibos[index];
-     
-        if (recibo.cuenta_recibo) {//ABONOS
-            totalAbonos+= parseFloat(recibo.valor_recibido);
-        }
-    }
-
-    $('#total_abono_recibo').val(new Intl.NumberFormat("ja-JP").format(totalAbonos));
-}
-
-function focusFormaPagoRecibo(idFormaPago, anticipo = false) {
-    var [totalSaldo, totalAbonos, totalAnticipos] = totalValoresRecibos();
-    var [totalPagos, totalCXP] = totalFormasPagoRecibos(idFormaPago);
-    var totalFactura = (totalAbonos + totalAnticipos) - (totalPagos + totalCXP);
-    var saldoFormaPago = stringToNumberFloat($('#recibo_forma_pago_'+idFormaPago).val());
-
-    if (anticipo) {
-        if ((totalAnticiposRecibo - totalCXP) < totalFactura) {
-            $('#recibo_forma_pago_'+idFormaPago).val(formatCurrencyValue(totalAnticiposRecibo - totalCXP));
-            $('#recibo_forma_pago_'+idFormaPago).select();
-            return;
-        }
-    }
-
-    if (!saldoFormaPago) {
-        $('#recibo_forma_pago_'+idFormaPago).val(new Intl.NumberFormat("ja-JP").format(totalFactura < 0 ? 0 : totalFactura));
-    }
-    $('#recibo_forma_pago_'+idFormaPago).select();
-}
-
-function totalValoresRecibos() {
-    var totalSaldo = 0;
-    var totalAbonos = 0;
-    var totalAnticipos = 0;
-
-    var dataRecibos = recibo_table.rows().data();
-
-    for (let index = 0; index < dataRecibos.length; index++) {
-        var recibo = dataRecibos[index];
-        if (!recibo.cuenta_recibo) {//ANTICIPOS
-            totalAnticipos+= recibo.valor_recibido;
-        } else if (parseFloat(recibo.valor_recibido)){//PAGOS
-            totalAbonos+= parseFloat(recibo.valor_recibido);
-        }
-        if (parseFloat(recibo.saldo)) {
-            totalSaldo+= parseFloat(recibo.saldo);
-        }
-    }
-
-    return [totalSaldo, totalAbonos, totalAnticipos];
-}
-
-function totalFormasPagoRecibos(idFormaPago = null) {
-
-    var totalPagos = 0;
-    var totalAnticipos = 0;
-    var dataPagoRecibo = recibo_table_pagos.rows().data();
-
-    if(dataPagoRecibo.length > 0) {
-        for (let index = 0; index < dataPagoRecibo.length; index++) {
-            
-            var ventaPago = stringToNumberFloat($('#recibo_forma_pago_'+dataPagoRecibo[index].id).val());
-
-            if (idFormaPago && idFormaPago == dataPagoRecibo[index].id) continue;
-
-            if ($('#recibo_forma_pago_'+dataPagoRecibo[index].id).hasClass("anticipos")) totalAnticipos+= ventaPago;
-            else totalPagos+= ventaPago;
-        }
-    }
-
-    return [totalPagos, totalAnticipos];
-}
-
-function calcularRecibosPagos(idFormaPago = null) {
-
-    if (
-        parseInt($('#recibo_forma_pago_'+idFormaPago).val()) == '' ||
-        $('#recibo_forma_pago_'+idFormaPago).val() < 0
-    ) {
-        $('#recibo_forma_pago_'+idFormaPago).val(0);
-    }
-
-    var [totalSaldo, totalAbonos, totalAnticipos] = totalValoresRecibos();
-    var [totalPagos, totalCXP] = totalFormasPagoRecibos();
-    var totalFaltante = (totalAbonos + totalAnticipos) - (totalPagos + totalCXP);
-
-    if (idFormaPago && totalFaltante < 0) {
-        var [totalPagos, totalCXP] = totalFormasPagoRecibos(idFormaPago);
-        $('#recibo_forma_pago_'+idFormaPago).val(new Intl.NumberFormat("ja-JP").format(totalAbonos - (totalPagos + totalCXP)));
-        $('#recibo_forma_pago_'+idFormaPago).select();
-        return;
-    }
-
-    totalFaltante = totalFaltante < 0 ? 0 : totalFaltante;
-
-    var countE = new CountUp('total_faltante_recibo', 0, totalFaltante, 2, 0.5);
-        countE.start();
-
-    if (!totalFaltante) {
-        $('#crearCapturaRecibo').show();
-        $('#crearCapturaReciboDisabled').hide();
-    } else {
-        $('#crearCapturaRecibo').hide();
-        $('#crearCapturaReciboDisabled').show();
-    }
-}
-
-function changeFormaPagoRecibo(idFormaPago, event, anticipo) {
-    if(event.keyCode == 13){
-
-        calcularRecibosPagos(idFormaPago);
-
-        var [totalPagos, totalCXP] = totalFormasPagoRecibos();
-        var [totalSaldo, totalAbonos, totalAnticipos] = totalValoresRecibos();
-        var totalFaltante = (totalAbonos + totalAnticipos) - (totalPagos + totalCXP);
-
-        if (anticipo) {
-
-            if (totalCXP > totalAnticiposRecibo) {
-
-                var [totalPagos, totalCXP] = totalFormasPagoRecibos(idFormaPago);
-
-                $('#recibo_forma_pago_'+idFormaPago).val(totalAnticiposRecibo);
-                $('#recibo_forma_pago_'+idFormaPago).select();
-                calcularRecibosPagos();
-                return;
-            } else if (totalCXP > (totalFaltante + totalCXP)) {
-                $('#recibo_forma_pago_'+idFormaPago).val(totalFaltante);
-                $('#recibo_forma_pago_'+idFormaPago).select();
-                calcularRecibosPagos();
-                return;
-            }
-        }
-
-        if (totalFaltante == 0) {
-            validateSaveRecibos();
-            return;
-        }
-        
-        focusNextFormasPagoRecibos(idFormaPago);
-    }
-}
-
-function validateSaveRecibos() {
-    $('#total_faltante_recibo_text').css("color","#484848");
-    $('#total_faltante_recibo').css("color","#484848");
-
-    if (!guardandoRecibo) {
-
-        var [totalPagos, totalCXP] = totalFormasPagoRecibos();
-        var [totalSaldo, totalAbonos, totalAnticipos] = totalValoresRecibos();
-        
-        if ((totalPagos + totalCXP) >= (totalAbonos + totalAnticipos)) {
-            guardandoRecibo = true;
-            saveRecibo();
-        } else {
-            $('#total_faltante_recibo_text').css("color","red");
-            $('#total_faltante_recibo').css("color","red");
-            return;
-        }
-    }
-}
-
-function loadAnticiposRecibo() {
-    totalAnticiposRecibo = 0;
-    $('#input_anticipos_recibo').hide();
-    $('#recibo_anticipo_disp_view').hide();
-    $('#saldo_anticipo_recibo').val(0);
-    $('#recibo_anticipo_disp').text('0.00');
-
-    if(!$('#id_nit_recibo_hide').val()) return;
-    
-    let data = {
-        id_nit: $('#id_nit_recibo_hide').val(),
-        id_tipo_cuenta: 8
-    }
-
-    $.ajax({
-        url: base_url_erp + 'extracto-anticipos',
-        method: 'GET',
-        data: data,
-        headers: headersERP,
+    const api = (ruta, metodo, data) => $.ajax({
+        url: base_url_erp + ruta,
+        method: metodo,
+        headers: headers,
         dataType: 'json',
-    }).done((res) => {
-        if(res.success){
-            var disabled = true;
-            if (res.data) {
-                var saldo = parseFloat(res.data.saldo);
-                if (saldo > 0) {
-                    disabled = false;
-                    $('#recibo_anticipo_disp_view').show();
-                    // $('#input_anticipos_recibo').show();
-                    totalAnticiposRecibo = saldo;
-                    $('#saldo_anticipo_recibo').val(new Intl.NumberFormat('ja-JP').format(saldo));
-                    $('#recibo_anticipo_disp').text(new Intl.NumberFormat('ja-JP').format(saldo));
-                }
-            }
-        }
-    }).fail((err) => {
+        data: metodo === 'GET' ? data : JSON.stringify(data),
     });
-}
 
-function changeDocumentoRefeReciboRow(idRow, event) {
-    var documentoReferencia = $('#recibo_documentorefe_'+idRow).val();
-    var comprobante = $('#id_comprobante_recibo').val();
+    /* ---------- Cálculo ---------- */
 
-    $('#recibo_documentorefe_'+idRow).removeClass("is-invalid");
-    $('#recibo_documentorefe_'+idRow).removeClass("is-valid");
+    const deudas = () => estado.filas.filter((f) => f.cuenta_recibo);
+    const anticipoDisponible = (idCuenta) => estado.anticipos.find((a) => a.id_cuenta == idCuenta)?.saldo || 0;
+    const esCruce = (forma) => forma.cuenta.tipos_cuenta.some((t) => t.id_tipo_cuenta == TIPO_ANTICIPO_CLIENTES);
+    const suma = (lista, campo) => redondo(lista.reduce((total, x) => total + Number(x[campo] || 0), 0));
 
-    if (event.keyCode == 13 && documentoReferencia) {
-        $('#documentorecibo_load_'+idRow).show();
-        var data = getDataById(idRow, recibo_table);
-        
-        if (validarFacturaRecibo) {
-            validarFacturaRecibo.abort();
-        }
-        setTimeout(function(){
-            validarFacturaRecibo = $.ajax({
-                url: base_url_erp + 'existe-factura',
-                method: 'GET',
-                data: {
-                    id_comprobante: comprobante,
-                    documento_referencia: documentoReferencia
-                },
-                headers: headersERP,
-                dataType: 'json',
-            }).done((res) => {
-                data.documento_referencia = documentoReferencia;
-                validarFacturaRecibo = null;
-                $('#documentorecibo_load_'+idRow).hide();
-
-                if(res.data == 0) $('#recibo_documentorefe_'+idRow).addClass("is-valid");
-                else $('#recibo_documentorefe_'+idRow).removeClass("is-valid");
-
-                setTimeout(function(){
-                    $('#recibo_valor_'+idRow).focus();
-                    $('#recibo_valor_'+idRow).select();
-                },10);
-                recibo_table.row(idRow-1).data(data);
-                $("input[data-type='currency']").on({
-                    keyup: function(event) {
-                        if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                            formatCurrency($(this));
-                        }
-                    },
-                    blur: function() {
-                        formatCurrency($(this), "blur");
-                    }
-                });
-            }).fail((err) => {
-                validarFacturaRecibo = null;
-                if(err.statusText != "abort") {
-                    $('#documentorecibo_load_'+idRow).hide();
-                }
-            });
-        },300);
+    function totales() {
+        const debe = suma(deudas(), 'saldo');
+        const abono = suma(deudas(), 'valor');
+        const anticipo = suma(estado.filas.filter((f) => !f.cuenta_recibo), 'valor');
+        const recibe = redondo(abono + anticipo);
+        const pagado = suma(estado.formasPago, 'valor');
+        return { debe, abono, anticipo, recibe, pagado, falta: redondo(recibe - pagado) };
     }
 
-}
+    function ponerValor(fila, valor) {
+        valor = numero(valor);
+        fila.valor = fila.cuenta_recibo ? Math.min(valor, Number(fila.saldo)) : valor;
 
-function focusOutDocumentoReferencia(idRow) {
-    var data = getDataById(idRow, recibo_table);
-    var documentoReferencia = $('#recibo_documentorefe_'+idRow).val();
-    var comprobante = $('#id_comprobante_recibo').val();
-    $('#recibo_documentorefe_'+idRow).removeClass("is-invalid");
-    $('#recibo_documentorefe_'+idRow).removeClass("is-valid");
-        
-    if (!validarFacturaRecibo && documentoReferencia && comprobante) {
-        $('#documentorecibo_load_'+idRow).show();
-        setTimeout(function(){
-            validarFacturaRecibo = $.ajax({
-                url: base_url_erp + 'existe-factura',
-                method: 'GET',
-                data: {
-                    id_comprobante: comprobante,
-                    documento_referencia: documentoReferencia
-                },
-                headers: headersERP,
-                dataType: 'json',
-            }).done((res) => {
-                $('#documentorecibo_load_'+idRow).hide();
-                data.documento_referencia = documentoReferencia;
-                validarFacturaRecibo = null;
-                $('#documentorecibo_load_'+idRow).hide();
-                
-                if(res.data == 0) $('#recibo_documentorefe_'+idRow).addClass("is-valid");
-                else $('#recibo_documentorefe_'+idRow).removeClass("is-valid");
-
-                setTimeout(function(){
-                    $('#recibo_valor_'+idRow).focus();
-                    $('#recibo_valor_'+idRow).select();
-                },10);
-                recibo_table.row(idRow-1).data(data);
-                $("input[data-type='currency']").on({
-                    keyup: function(event) {
-                        if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                            formatCurrency($(this));
-                        }
-                    },
-                    blur: function() {
-                        formatCurrency($(this), "blur");
-                    }
-                });
-            }).fail((err) => {
-                $('#documentorecibo_load_'+idRow).hide();
-                validarFacturaRecibo = null;
-                if(err.statusText != "abort") {
-                    $('#documentorecibo_load_'+idRow).hide();
-                }
-            });
-        },80);
-    }
-}
-
-function focusNextFormasPagoRecibos(idFormaPago) {
-    var dataCompraRecibos = recibo_table_pagos.rows().data();
-    var idFormaPagoFocus = dataCompraRecibos[0].id;
-    var obtenerFormaPago = false;
-
-    if(!dataCompraRecibos.length > 0) return;
-
-    for (let index = 0; index < dataCompraRecibos.length; index++) {
-        const dataPagoRecibo = dataCompraRecibos[index];
-        if (obtenerFormaPago) {
-            idFormaPagoFocus = dataPagoRecibo.id;
-            obtenerFormaPago = false;
-        } else if (dataPagoRecibo.id == idFormaPago) {
-            obtenerFormaPago = true;
+        // El concepto propio se respeta; el automático cambia con el valor
+        if (AUTO.includes((fila.concepto || '').trim())) {
+            if (!fila.valor) fila.concepto = '';
+            else if (!fila.cuenta_recibo) fila.concepto = 'ANTICIPO RECIBO';
+            else fila.concepto = fila.valor >= Number(fila.saldo) ? 'CANCELO DEUDA' : 'ABONO DEUDA';
         }
-    }
-    focusFormaPagoRecibo(idFormaPagoFocus);
-}
-
-function focusValorRecibido(idRow) {
-    var data = getDataById(idRow, recibo_table);
-    var dataAbono = stringToNumberFloat($("#recibo_valor_"+idRow).val());
-    if (!dataAbono && data.cuenta_recibo) {
-        $('#recibo_valor_'+idRow).val(new Intl.NumberFormat("ja-JP").format(data.saldo));
-    }
-    setTimeout(function(){
-        $('#recibo_valor_'+idRow).select();
-    },10);
-}
-
-function focusOutValorReciboRow(idRow) {
-    if (calculandoRow) return;
-    var data = getDataById(idRow, recibo_table);
-    var valorRecibido = stringToNumberFloat($("#recibo_valor_"+idRow).val());
-    if (!valorRecibido) return;
-
-    if (data.cuenta_recibo) {//ABONOS
-        var valorRecibido = stringToNumberFloat($("#recibo_valor_"+idRow).val());
-    
-        if (data.saldo >= valorRecibido) {
-            data.valor_recibido = valorRecibido;
-            data.nuevo_saldo = data.saldo - valorRecibido;
-        } else if (valorRecibido >= data.saldo) {
-            data.valor_recibido = data.saldo;
-            data.nuevo_saldo = 0;
-            $("#recibo_valor_"+idRow).val(new Intl.NumberFormat("ja-JP").format(data.saldo));
-        }
-        
-        if (!data.concepto && data.valor_recibido > 0) {
-            if (data.nuevo_saldo == 0) data.concepto = 'CANCELO DEUDA';
-            else data.concepto = 'ABONO DEUDA';
-        }
-    } else {//ANTICIPOS
-        var anticipoRecibido = stringToNumberFloat($("#recibo_valor_"+idRow).val());
-        data.valor_recibido = anticipoRecibido;
-        data.nuevo_saldo = anticipoRecibido;
-
-        if (!data.concepto) data.concepto = 'ANTICIPO RECIBO';
+        pintarFila(fila);
     }
 
-    recibo_table.row(idRow-1).data(data);
-    $("input[data-type='currency']").on({
-        keyup: function(event) {
-            if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                formatCurrency($(this));
-            }
-        },
-        blur: function() {
-            formatCurrency($(this), "blur");
-        }
-    });
-    mostrarValoresRecibos();
-    actualizarTotalAbono();
-}
+    /** Desde la factura más vieja; lo que sobra va al anticipo. */
+    function repartir(total) {
+        const pedido = numero(total);
+        let resta = pedido;
 
-function changeValorRecibidoReciboRow(idRow, event) {
-    if (!idRow) return;
-    if(event.keyCode == 13) {
-        calculandoRow = true;
-        var data = getDataById(idRow, recibo_table);
-
-        if (data.cuenta_recibo) {//ABONOS
-            var valorRecibido = stringToNumberFloat($("#recibo_valor_"+idRow).val());
-            
-            if (data.saldo >= valorRecibido) {
-                data.valor_recibido = valorRecibido;
-                data.nuevo_saldo = data.saldo - valorRecibido;
-            } else if (valorRecibido >= data.saldo) {
-                data.valor_recibido = data.saldo;
-                data.nuevo_saldo = 0;
-                $("#recibo_valor_"+idRow).val(new Intl.NumberFormat("ja-JP").format(data.saldo));
-            }
-            
-            if (!data.concepto && data.valor_recibido > 0) {
-                if (data.nuevo_saldo == 0) data.concepto = 'CANCELO DEUDA';
-                else data.concepto = 'ABONO DEUDA';
-            }
-        } else {//ANTICIPOS
-            var anticipoRecibido = stringToNumberFloat($("#recibo_valor_"+idRow).val());
-            data.valor_recibido = anticipoRecibido;
-            data.nuevo_saldo = anticipoRecibido;
-
-            if (!data.concepto) data.concepto = 'ANTICIPO RECIBIO';
-        }
-
-        recibo_table.row(idRow-1).data(data);
-        $("input[data-type='currency']").on({
-            keyup: function(event) {
-                if (event.keyCode >= 96 && event.keyCode <= 105 || event.keyCode == 110 || event.keyCode == 8 || event.keyCode == 46) {
-                    formatCurrency($(this));
-                }
-            },
-            blur: function() {
-                formatCurrency($(this), "blur");
-            }
+        deudas().forEach((fila) => {
+            const valor = Math.min(resta, Number(fila.saldo));
+            ponerValor(fila, valor);
+            resta = redondo(resta - valor);
         });
-        mostrarValoresRecibos();
-        actualizarTotalAbono();
-        setTimeout(function(){
-            $('#recibo_concepto_'+idRow).focus();
-            $('#recibo_concepto_'+idRow).select();
-        },80);
-        setTimeout(function(){
-            calculandoRow = false;
-        },200); 
+
+        estado.filas.filter((f) => !f.cuenta_recibo).forEach((fila) => {
+            ponerValor(fila, resta);
+            resta = 0;
+        });
+
+        if (resta > 0) {
+            agregarToast('warning', 'Recibe más de lo que debe', `Solo se repartieron ${pesos(pedido - resta)}: no hay una cuenta de anticipos para los ${pesos(resta)} que sobran.`);
+        }
+        // Lo ya pagado no alcanza a quedar bien: se vuelve a escribir
+        if (totales().falta < 0) estado.formasPago.forEach((forma) => { forma.valor = 0; });
+        refrescar();
     }
-}
 
-function consecutivoSiguienteRecibo() {
-    var id_comprobante = $('#id_comprobante_recibo').val();
-    var fecha_manual_hoy = fecha = dateNow.getFullYear()+'-'+("0" + (dateNow.getMonth() + 1)).slice(-2)+'-'+("0" + (dateNow.getDate())).slice(-2);
-    if(id_comprobante && fecha_manual_hoy) {
+    /* ---------- Pintar ---------- */
 
-        let data = {
-            id_comprobante: id_comprobante,
-            fecha_manual: fecha_manual_hoy
+    function htmlFila(f) {
+        const deshabilitado = estado.bloqueado ? 'disabled' : '';
+        const cuenta = `${f.codigo_cuenta} - ${f.nombre_cuenta}`;
+        const valor = `<input type="text" inputmode="decimal" data-type="currency" class="form-control rc-num v-valor" autocomplete="off" aria-label="Valor recibido" ${deshabilitado}>`;
+        const concepto = `<input type="text" class="form-control v-concepto" maxlength="600" placeholder="Sin observación" aria-label="Concepto" ${deshabilitado}>`;
+
+        if (!f.cuenta_recibo) {
+            return `<tr data-fila="${f.id}" class="anticipo">
+                <td><input type="text" class="form-control v-referencia" maxlength="20" autocomplete="off" aria-label="Referencia del anticipo" title="Referencia con la que queda el anticipo" ${deshabilitado}></td>
+                <td title="${pvTexto(cuenta)}"><span class="rc-anticipo-nombre">Anticipo</span> · ${pvTexto(cuenta)}</td>
+                <td colspan="3" class="pv-gris">Lo que recibes de más</td>
+                <td class="rc-valor">${valor}</td><td></td><td>${concepto}</td></tr>`;
         }
 
-        $.ajax({
-            url: base_url_erp + 'consecutivo',
-            method: 'GET',
-            data: data,
-            headers: headersERP,
-            dataType: 'json',
-        }).done((res) => {
-            if(res.success){
-                $("#documento_referencia_recibo").val(res.data);
+        const mora = f.mora > 0
+            ? `<span class="pv-sello ${f.mora > 30 ? 'mal' : 'ojo'}" title="Venció hace ${f.mora} días (plazo de ${Number(f.plazo) || 0})">${f.mora} ${f.mora === 1 ? 'día' : 'días'}</span>`
+            : '<span class="pv-gris">Al día</span>';
+
+        return `<tr data-fila="${f.id}">
+            <td title="${pvTexto(f.documento_referencia || '')}">${pvTexto(f.documento_referencia || 'Sin factura')}</td>
+            <td class="pv-gris" title="${pvTexto(cuenta)}">${pvTexto(cuenta)}</td>
+            <td>${pvTexto(f.fecha_manual)}</td>
+            <td>${mora}</td>
+            <td class="der">${pesos(f.saldo)}</td>
+            <td class="rc-valor">${valor}</td>
+            <td class="der v-nuevo"></td>
+            <td>${concepto}</td></tr>`;
+    }
+
+    function pintarFila(f) {
+        const $tr = $(`#reciboTable tr[data-fila="${f.id}"]`);
+        $tr.toggleClass('con-valor', f.valor > 0);
+        $tr.find('.v-valor').val(f.valor ? pesos(f.valor) : '0');
+        $tr.find('.v-concepto').val(f.concepto || '');
+        $tr.find('.v-referencia').val(f.documento_referencia || '');
+        $tr.find('.v-nuevo').text(f.cuenta_recibo ? pesos(f.saldo - f.valor) : '');
+    }
+
+    function pintarFilas() {
+        $('#reciboTable tbody').html(estado.filas.map(htmlFila).join(''));
+        estado.filas.forEach(pintarFila);
+
+        const vencido = deudas().filter((f) => f.mora > 0);
+        const n = deudas().length;
+        $('#resumenRecibo').text(!estado.cargado ? '' : !n ? 'No debe nada'
+            : `${n} ${n === 1 ? 'factura' : 'facturas'}${vencido.length ? ` · ${pesos(suma(vencido, 'saldo'))} en mora` : ''}`);
+        $('#vacioRecibo').html(!estado.cargado ? MENSAJE_INICIAL : '<i class="fas fa-check-circle"></i>No tiene facturas por cobrar.');
+    }
+
+    function pintarAvisos(avisos) {
+        const icono = { mal: 'fa-circle-exclamation', ojo: 'fa-triangle-exclamation', info: 'fa-circle-info' };
+        $('#avisosRecibo').html((avisos || []).map((a) => {
+            const mas = a.total - a.muestra.length;
+            const muestra = a.muestra.map((m) => `<span title="${pvTexto(m.cuenta)}">${pvTexto(m.documento)} · ${pesos(m.saldo)}</span>`).join('') + (mas > 0 ? `<span>y ${mas} más</span>` : '');
+            return `<div class="${a.tipo}"><i class="fas ${icono[a.tipo] || icono.ojo}"></i><span>${pvTexto(a.texto)}${muestra ? `<span class="pv-muestra">${muestra}</span>` : ''}</span></div>`;
+        }).join(''));
+    }
+
+    function pintarFormasPago() {
+        $('#reciboFormaPago').html(estado.formasPago.map((forma) => {
+            const cuenta = `${forma.cuenta.cuenta} - ${forma.cuenta.nombre}`;
+            return `<div class="rc-pago ${esCruce(forma) ? 'cruce' : ''}">
+                <label for="recibo_forma_pago_${forma.id}" title="${pvTexto(cuenta)}">${pvTexto(forma.nombre)}</label>
+                <input type="text" inputmode="decimal" data-type="currency" class="form-control rc-num v-pago" id="recibo_forma_pago_${forma.id}" data-id="${forma.id}" value="0" autocomplete="off" disabled></div>`;
+        }).join('') || `<div class="rc-sin-pagos"><i class="fas fa-triangle-exclamation"></i><span><b>No hay formas de pago para recibos.</b> Aparecen las que tienen una cuenta de caja o bancos (o de anticipos de clientes) con naturaleza en ingresos. Revísalo en Formas de pago y en el plan de cuentas${typeof base_url_erp === 'undefined' ? '' : ' de Portafolio ERP'}.</span></div>`);
+    }
+
+    function refrescar() {
+        const t = totales();
+        const debeAnticipos = suma(estado.anticipos, 'saldo');
+
+        const textos = { recibo_saldo: t.debe, recibo_abono: t.abono, recibo_anticipo: t.anticipo, recibo_total: t.debe - t.abono, recibo_recibido: t.recibe, recibo_anticipo_disp: debeAnticipos, total_faltante_recibo: Math.abs(t.falta) };
+        Object.entries(textos).forEach(([id, valor]) => { if (elemento(id)) elemento(id).textContent = pesos(valor); });
+
+        $('#recibo_anticipo_view').toggle(t.anticipo > 0);
+        $('#verAnticiposRecibo').toggle(debeAnticipos > 0);
+        const pago = !t.recibe ? 'vacio' : t.falta > 0 ? 'falta' : t.falta < 0 ? 'sobra' : 'listo';
+        $('#total_faltante_recibo_text').html({ vacio: 'Escribe cuánto recibes', falta: 'Falta por pagar', sobra: 'Sobra', listo: '<i class="fas fa-check-circle"></i>Pago completo' }[pago]);
+        $('#rc-falta').attr('data-estado', pago);
+
+        if (document.activeElement !== elemento('total_abono_recibo')) $('#total_abono_recibo').val(t.recibe ? pesos(t.recibe) : '0');
+
+        const activo = t.recibe > 0 && !estado.bloqueado && !estado.guardando;
+        estado.formasPago.forEach((forma) => {
+            const $pago = $('#recibo_forma_pago_' + forma.id);
+            $pago.prop('disabled', !activo || (esCruce(forma) && !anticipoDisponible(forma.cuenta.id)));
+            if (document.activeElement !== $pago[0]) $pago.val(forma.valor ? pesos(forma.valor) : '0');
+        });
+
+        const listo = activo && t.falta === 0;
+        $('#movimientoContableRecibo').prop('disabled', !activo || !t.pagado);
+        $('#crearCapturaRecibo').prop('disabled', !listo).toggleClass('principal listo', listo)
+            .attr('title', listo ? '' : t.recibe ? 'Completa las formas de pago' : 'Escribe cuánto recibes')
+            .html(estado.guardando ? '<i class="fas fa-spinner fa-spin"></i> <span>Grabando…</span>'
+                : `<i class="fas ${listo ? 'fa-save' : 'fa-lock'}"></i> <span>${estado.edit ? 'Guardar cambios' : 'Grabar recibo'}</span>`);
+    }
+
+    /** Lo que depende de si hay un recibo abierto y no de los valores. */
+    function modo() {
+        const editando = !!estado.edit;
+        $('#id_nit_recibo, #id_comprobante_recibo').prop('disabled', editando);
+        $('#documento_referencia_recibo').prop('disabled', editando || !reciboUpdate);
+        $('#fecha_manual_recibo').prop('disabled', !reciboFecha);
+        $('#total_abono_recibo').prop('disabled', !estado.cargado || estado.bloqueado);
+        $('#pagarTodoRecibo').toggle(estado.cargado && !estado.bloqueado && deudas().length > 0);
+        $('#cancelarCapturaRecibo').toggle(estado.cargado);
+        $('#textoCancelarRecibo').text(editando ? 'Salir sin guardar' : 'Cancelar recibo');
+        $('#editandoRecibo').toggle(editando).text(editando ? `Editando el recibo ${estado.edit.consecutivo}` : '');
+        $('#textoIniciarRecibo').text(estado.cargado ? 'Actualizar' : 'Cargar recibo');
+    }
+
+    function cargando(si) {
+        $('#iniciarCapturaRecibo').toggle(!si);
+        $('#iniciarCapturaReciboLoading').toggle(si);
+    }
+
+    /* ---------- Cargar ---------- */
+
+    const consecutivoEscrito = () => ($('#documento_referencia_recibo').val() || '').trim();
+    const esOtroConsecutivo = () => reciboUpdate && !estado.edit && consecutivoEscrito() && consecutivoEscrito() != estado.sugerido;
+
+    /** `abrir`: el usuario pidió el recibo del consecutivo que escribió. */
+    function cargar(abrir = false) {
+        const idNit = $('#id_nit_recibo').val();
+        const idComprobante = $('#id_comprobante_recibo').val();
+        const consecutivo = estado.edit ? estado.edit.consecutivo : (abrir && esOtroConsecutivo() ? consecutivoEscrito() : null);
+
+        if (!consecutivo && !idNit) {
+            agregarToast('warning', 'Falta el propietario', reciboUpdate ? 'Elige el inmueble o propietario, o escribe el consecutivo del recibo que quieres editar.' : 'Elige el inmueble o propietario del recibo.');
+            return;
+        }
+        if (!idComprobante) {
+            agregarToast('warning', 'Falta el comprobante', 'Elige el comprobante del recibo.');
+            return;
+        }
+
+        const turno = ++estado.turno;
+        // Al actualizar se conserva lo que ya se había escrito
+        const previas = estado.filas.filter((f) => f.valor > 0);
+        cargando(true);
+
+        api('recibos', 'GET', { id_recibo: estado.edit ? estado.edit.id : null, id_nit: idNit, id_comprobante: idComprobante, fecha_manual: $('#fecha_manual_recibo').val(), consecutivo }).done((res) => {
+            if (turno !== estado.turno) return;
+
+            const recienAbierto = !!res.edit && !estado.edit;
+            if (consecutivo && !res.edit && !idNit) {
+                agregarToast('warning', 'No existe', `No hay un recibo con el consecutivo ${consecutivo} en este comprobante.`);
+                return;
             }
+
+            estado.edit = res.edit || null;
+            estado.cargado = true;
+            estado.bloqueado = !!res.errores;
+            estado.anticipos = res.anticipos_disponibles || [];
+            estado.filas = (res.data || []).filter((f) => f.cuenta_recibo !== 'sin_deuda').map((f) => ({
+                ...f,
+                valor: Number(f.valor_recibido) || 0,
+                referenciaPropia: !!f.documento_referencia,
+                documento_referencia: f.documento_referencia || (f.cuenta_recibo ? '' : consecutivoEscrito()),
+            }));
+
+            if (recienAbierto) abrirEdicion(res.edit);
+            pintarFilas();
+
+            if (!recienAbierto) {
+                const misma = (a, b) => a.id_cuenta == b.id_cuenta && !!a.cuenta_recibo === !!b.cuenta_recibo && (!a.cuenta_recibo || a.documento_referencia == b.documento_referencia);
+                if (estado.edit) estado.filas.forEach((f) => { if (!previas.some((p) => misma(p, f))) ponerValor(f, 0); });
+                previas.forEach((p) => {
+                    const fila = estado.filas.find((f) => misma(f, p));
+                    if (!fila || estado.bloqueado) return;
+                    fila.concepto = p.concepto;
+                    if (!fila.cuenta_recibo) Object.assign(fila, { documento_referencia: p.documento_referencia, referenciaPropia: p.referenciaPropia });
+                    ponerValor(fila, p.valor);
+                });
+            }
+
+            pintarAvisos(res.avisos);
+            modo();
+            refrescar();
+
+            if (!estado.bloqueado) setTimeout(() => $('#total_abono_recibo').focus(), 60);
         }).fail((err) => {
+            if (turno === estado.turno) error(err, 'No se pudo cargar');
+        }).always(() => {
+            if (turno === estado.turno) cargando(false);
         });
     }
-}
 
-function loadFormasPagoRecibos() {
-    var totalRows = recibo_table_pagos.rows().data().length;
-    if(recibo_table_pagos.rows().data().length){
-        recibo_table_pagos.clear([]).draw();
-        for (let index = 0; index < totalRows; index++) {
-            recibo_table_pagos.row(0).remove().draw();
-        }
-    }
-    recibo_table_pagos.ajax.reload(function(res) {
-        disabledFormasPagoRecibo(true);
-    });
-}
+    function abrirEdicion(recibo) {
+        const nombre = recibo.nit ? `${recibo.nit.numero_documento} - ${recibo.nit.nombre_completo || recibo.nit.razon_social || ''}` : String(recibo.id_nit);
+        $('#id_nit_recibo').empty().append(new Option(nombre, recibo.id_nit, true, true)).trigger('change.select2');
+        $('#fecha_manual_recibo').val(String(recibo.fecha_manual).replace(' ', 'T').slice(0, 16));
 
-function disabledFormasPagoRecibo(estado = true) {
-    var dataFormasPago = recibo_table_pagos.rows().data();
+        estado.formasPago.forEach((forma) => {
+            forma.valor = suma(recibo.pagos.filter((p) => p.id_forma_pago == forma.id), 'valor');
+        });
 
-    if (dataFormasPago.length) {
-        for (let index = 0; index < dataFormasPago.length; index++) {
-            var formaPago = dataFormasPago[index];
-            $('#recibo_forma_pago_'+formaPago.id).prop('disabled', estado);
-        }
+        const ausente = recibo.pagos.filter((p) => !estado.formasPago.some((forma) => forma.id == p.id_forma_pago));
+        if (ausente.length) agregarToast('warning', 'Revisa los pagos', `Este recibo se pagó con una forma de pago que ya no se ofrece (${pesos(suma(ausente, 'valor'))}). Elige otra antes de guardar.`);
     }
 
-    if (totalAnticiposRecibo <= 0) {
-        var pagosAnticipos = document.getElementsByClassName('anticipos');
-        if (pagosAnticipos) { //HIDE ELEMENTS
-            for (let index = 0; index < pagosAnticipos.length; index++) {
-                const element = pagosAnticipos[index];
-                element.disabled = true;
+    function consecutivoSiguiente() {
+        const idComprobante = $('#id_comprobante_recibo').val();
+        const fecha = $('#fecha_manual_recibo').val();
+        if (!idComprobante || !fecha || estado.edit) return;
+
+        const turno = ++estado.turnoConsecutivo;
+        api('consecutivo', 'GET', { id_comprobante: idComprobante, fecha_manual: fecha }).done((res) => {
+            // Si el usuario ya escribió uno, no se le cambia
+            if (turno !== estado.turnoConsecutivo || estado.edit || esOtroConsecutivo() && estado.sugerido !== null) return;
+            estado.sugerido = res.data;
+            $('#documento_referencia_recibo').val(res.data);
+            estado.filas.filter((f) => !f.cuenta_recibo && !f.referenciaPropia).forEach((f) => {
+                f.documento_referencia = String(res.data);
+                pintarFila(f);
+            });
+        }).fail((err) => error(err, 'No se pudo traer el consecutivo'));
+    }
+
+    function fechaActual() {
+        const ahora = new Date();
+        $('#fecha_manual_recibo').val(new Date(ahora - ahora.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+    }
+
+    function vaciarCaptura() {
+        const turno = estado.turno + 1;
+        limpiarEstado();
+        estado.turno = turno; // lo que venga en camino ya no aplica
+        estado.formasPago.forEach((forma) => { forma.valor = 0; });
+        cargando(false);
+        pintarAvisos([]);
+        pintarFilas();
+        modo();
+        refrescar();
+    }
+
+    function cancelar() {
+        vaciarCaptura();
+        $('#id_nit_recibo').val(null).trigger('change.select2');
+        $('#documento_referencia_recibo').val('');
+        fechaActual();
+        modo();
+        consecutivoSiguiente();
+    }
+
+    /* ---------- Grabar ---------- */
+
+    const movimiento = () => estado.filas.filter((f) => f.valor > 0).map((f) => ({
+        id_cuenta: f.id_cuenta,
+        documento_referencia: f.documento_referencia,
+        concepto: f.concepto,
+        cuenta_recibo: f.cuenta_recibo,
+        saldo: f.saldo,
+        valor_recibido: f.valor,
+    }));
+
+    const pagos = () => estado.formasPago.filter((forma) => forma.valor > 0).map((forma) => ({ id: forma.id, valor: forma.valor }));
+
+    function guardar() {
+        const t = totales();
+        if (estado.guardando || estado.bloqueado || !t.recibe || t.falta !== 0) return;
+
+        const editando = !!estado.edit;
+        if (!editando && !consecutivoEscrito()) {
+            agregarToast('warning', 'Falta el consecutivo', 'Todavía no llega el número del recibo. Vuelve a grabar en un momento.');
+            consecutivoSiguiente();
+            return;
+        }
+
+        estado.guardando = true;
+        refrescar();
+
+        api('recibos', 'POST', {
+            id_recibo: editando ? estado.edit.id : null,
+            id_nit: $('#id_nit_recibo').val(),
+            id_comprobante: $('#id_comprobante_recibo').val(),
+            fecha_manual: $('#fecha_manual_recibo').val().replace('T', ' ').slice(0, 16) + ':00',
+            consecutivo: editando ? estado.edit.consecutivo : consecutivoEscrito(),
+            consecutivo_sugerido: estado.sugerido,
+            movimiento: movimiento(),
+            pagos: pagos(),
+        }).done((res) => {
+            estado.guardando = false;
+            if (!res.success) {
+                error({ responseJSON: res }, 'No se guardó');
+                refrescar();
+                return;
             }
+
+            agregarToast('exito', editando ? 'Recibo actualizado' : 'Recibo creado', `Recibo ${res.consecutivo} por ${pesos(t.recibe)}`, true);
+            cancelar();
+            if (res.impresion) window.open(base_web_erp + 'recibos-print?token_db=' + encodeURIComponent(tokenDbPortafolio) + '&id=' + res.impresion, '_blank');
+        }).fail((err) => {
+            estado.guardando = false;
+            refrescar();
+            error(err, 'No se guardó');
+        });
+    }
+
+    function verMovimiento() {
+        const $cuerpo = $('#reciboMovimientoTable tbody').html('<tr><td colspan="5" class="pv-gris"><i class="fas fa-spinner fa-spin"></i> Cargando…</td></tr>');
+        $('#reciboMovimientoModal').modal('show');
+
+        api('recibos-movimiento', 'POST', {
+            id_recibo: estado.edit ? estado.edit.id : null,
+            id_nit: $('#id_nit_recibo').val(),
+            movimiento: JSON.stringify(movimiento()),
+            pagos: JSON.stringify(pagos()),
+        }).done((res) => {
+            const monto = (n) => Number(n) ? pesos(Number(n)) : '';
+            $cuerpo.html(res.data.map((m) => m.id_cuenta === 'TOTALES'
+                ? `<tr class="total ${Number(m.concepto) ? 'mal' : ''}"><td colspan="3">${Number(m.concepto) ? 'Total · descuadrado por ' + pesos(Number(m.concepto)) : 'Total'}</td><td class="der">${pesos(Number(m.debito))}</td><td class="der">${pesos(Number(m.credito))}</td></tr>`
+                : `<tr><td>${pvTexto(m.cuenta ? m.cuenta.cuenta + ' - ' + m.cuenta.nombre : '')}</td><td>${pvTexto(m.documento_referencia || '')}</td><td>${pvTexto(m.concepto || '')}</td><td class="der">${monto(m.debito)}</td><td class="der">${monto(m.credito)}</td></tr>`).join(''));
+        }).fail((err) => {
+            $('#reciboMovimientoModal').modal('hide');
+            error(err, 'No se pudo generar el movimiento');
+        });
+    }
+
+    function verAnticipos() {
+        $('#reciboAnticipos tbody').html(estado.anticipos.flatMap((a) => a.documentos.map((d) =>
+            `<tr><td>${pvTexto(a.cuenta + ' - ' + a.nombre_cuenta)}</td><td>${pvTexto(d.documento_referencia || 'Sin documento')}</td><td>${pvTexto(d.fecha_manual)}</td><td class="der">${pesos(d.saldo)}</td></tr>`)).join(''));
+        $('#reciboFormModal').modal('show');
+    }
+
+    /* ---------- Escribir valores ---------- */
+
+    const filaDe = (el) => estado.filas.find((f) => f.id == $(el).closest('tr').data('fila'));
+    const formaDe = (el) => estado.formasPago.find((forma) => forma.id == $(el).data('id'));
+
+    /** El saldo que se propone al llegar con el teclado solo cuenta si se confirma con Enter o se escribe. */
+    function confirmarValor(el, conEnter = false) {
+        const fila = filaDe(el);
+        if (!fila) return;
+        if (el.dataset.propuesto && !conEnter) el.value = '0';
+        delete el.dataset.propuesto;
+
+        const escrito = numero(el.value);
+        if (escrito !== fila.valor || el.value === '') ponerValor(fila, escrito);
+        else pintarFila(fila);
+        refrescar();
+    }
+
+    /** Lo que falta por pagar sin contar esa forma de pago; un cruce no pasa del anticipo que queda. */
+    function maximoPago(forma) {
+        const t = totales();
+        const falta = Math.max(0, redondo(t.falta + (forma.valor || 0)));
+        if (!esCruce(forma)) return falta;
+
+        const usado = suma(estado.formasPago.filter((otra) => otra !== forma && otra.cuenta.id == forma.cuenta.id), 'valor');
+        return Math.max(0, Math.min(falta, redondo(anticipoDisponible(forma.cuenta.id) - usado)));
+    }
+
+    function confirmarPago(el) {
+        const forma = formaDe(el);
+        if (!forma || el.disabled) return;
+        forma.valor = Math.min(numero(el.value), maximoPago(forma));
+        el.value = forma.valor ? pesos(forma.valor) : '0';
+        refrescar();
+    }
+
+    function irAPagos() {
+        const primera = estado.formasPago.find((forma) => forma.valor > 0 && !elemento('recibo_forma_pago_' + forma.id).disabled)
+            || estado.formasPago.find((forma) => !elemento('recibo_forma_pago_' + forma.id).disabled);
+        if (primera) $('#recibo_forma_pago_' + primera.id).focus();
+    }
+
+    function eventos() {
+        const $doc = $(document).off('.recibo');
+        const enter = (selector, hacer) => $doc.on('keydown.recibo', selector, function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            hacer(this);
+        });
+
+        // Encabezado
+        $doc.on('submit.recibo', '#reciboFilterForm', (e) => e.preventDefault());
+        $doc.on('select2:select.recibo', '#id_nit_recibo', () => { vaciarCapturaConservandoConsecutivo(); cargar(); });
+        $doc.on('change.recibo', '#id_comprobante_recibo', () => {
+            if (estado.edit) return;
+            estado.sugerido = null;
+            consecutivoSiguiente();
+        });
+        $doc.on('change.recibo', '#fecha_manual_recibo', () => {
+            if (!elemento('fecha_manual_recibo').value) return fechaActual();
+            consecutivoSiguiente();
+            if (estado.cargado) cargar();
+        });
+        enter('#documento_referencia_recibo', () => cargar(true));
+        enter('#total_abono_recibo', (el) => { repartir(el.value); irAPagos(); });
+        $doc.on('focus.recibo', '#total_abono_recibo', function () { setTimeout(() => this.select(), 10); });
+        $doc.on('blur.recibo', '#total_abono_recibo', function () {
+            if (numero(this.value) !== totales().recibe) repartir(this.value);
+            else refrescar();
+        });
+
+        // Botones
+        $doc.on('click.recibo', '#iniciarCapturaRecibo', () => cargar(true));
+        $doc.on('click.recibo', '#cancelarCapturaRecibo', cancelar);
+        $doc.on('click.recibo', '#pagarTodoRecibo', () => { repartir(totales().debe); irAPagos(); });
+        $doc.on('click.recibo', '#crearCapturaRecibo', guardar);
+        $doc.on('click.recibo', '#movimientoContableRecibo', verMovimiento);
+        $doc.on('click.recibo', '#verAnticiposRecibo', verAnticipos);
+
+        // Miles mientras se escribe
+        $doc.on('keyup.recibo', "#capturaRecibo input[data-type='currency']", function (e) {
+            if (/^[0-9.]$/.test(e.key) || e.key === 'Backspace' || e.key === 'Delete') formatCurrency($(this));
+        });
+
+        // Facturas: al entrar propone el saldo; con un clic queda puesto
+        let conClic = false;
+        $doc.on('mousedown.recibo', '#reciboTable .v-valor', () => { conClic = true; });
+        $doc.on('input.recibo', '#reciboTable .v-valor', function () { delete this.dataset.propuesto; });
+        $doc.on('focusin.recibo', '#reciboTable .v-valor', function () {
+            const fila = filaDe(this);
+            if (fila && fila.cuenta_recibo && !fila.valor) {
+                this.value = pesos(fila.saldo);
+                if (!conClic) this.dataset.propuesto = '1';
+            }
+            conClic = false;
+            setTimeout(() => this.select(), 10);
+        });
+        $doc.on('focusout.recibo', '#reciboTable .v-valor', function () { confirmarValor(this); });
+        enter('#reciboTable .v-valor', (el) => {
+            confirmarValor(el, true);
+            const campos = $('#reciboTable .v-valor').toArray();
+            const siguiente = campos.slice(campos.indexOf(el) + 1).find((campo) => filaDe(campo).cuenta_recibo);
+            if (siguiente) siguiente.focus();
+            else irAPagos();
+        });
+        $doc.on('focusout.recibo', '#reciboTable .v-concepto', function () {
+            const fila = filaDe(this);
+            if (fila) fila.concepto = this.value.trim();
+        });
+        enter('#reciboTable .v-concepto', (el) => irAPagos(el.blur()));
+        $doc.on('focusout.recibo', '#reciboTable .v-referencia', function () { confirmarReferencia(this); });
+        enter('#reciboTable .v-referencia', (el) => $(el).closest('tr').find('.v-valor').focus());
+
+        // Pagos: al entrar propone lo que falta
+        $doc.on('focusin.recibo', '#reciboFormaPago .v-pago', function () {
+            const forma = formaDe(this);
+            if (forma && !forma.valor) this.value = pesos(maximoPago(forma));
+            setTimeout(() => this.select(), 10);
+        });
+        $doc.on('focusout.recibo', '#reciboFormaPago .v-pago', function () { confirmarPago(this); });
+        enter('#reciboFormaPago .v-pago', (el) => {
+            confirmarPago(el);
+            if (totales().falta === 0) return guardar();
+
+            const campos = $('#reciboFormaPago .v-pago:not(:disabled)').toArray();
+            (campos[campos.indexOf(el) + 1] || campos[0]).focus();
+        });
+    }
+
+    /** Al cambiar de cliente se borra lo capturado, no el número ni la fecha. */
+    function vaciarCapturaConservandoConsecutivo() {
+        const sugerido = estado.sugerido;
+        vaciarCaptura();
+        estado.sugerido = sugerido;
+    }
+
+    /** Dos anticipos con la misma referencia se suman: se avisa por si fue un descuido. */
+    function confirmarReferencia(el) {
+        const fila = filaDe(el);
+        if (!fila) return;
+        const referencia = el.value.trim();
+        if (referencia === fila.documento_referencia) return;
+
+        fila.referenciaPropia = !!referencia;
+        fila.documento_referencia = referencia || String(estado.edit ? estado.edit.consecutivo : consecutivoEscrito());
+        el.value = fila.documento_referencia;
+        if (!referencia) return;
+
+        api('existe-factura', 'GET', { documento_referencia: referencia, id_cuenta: fila.id_cuenta, id_nit: $('#id_nit_recibo').val() }).done((res) => {
+            if (res.data && fila.documento_referencia === referencia) {
+                agregarToast('warning', 'Referencia repetida', `Ya tiene un anticipo con la referencia ${pvTexto(referencia)}. Si la dejas, los dos se suman.`);
+            }
+        });
+    }
+
+    /* ---------- Inicio ---------- */
+
+    function combos() {
+        const opciones = (url, datos, cabeceras = headers) => ({
+            theme: 'bootstrap-5',
+            delay: 250,
+            placeholder: 'Seleccionar',
+            language: { noResults: () => 'No hay resultado', searching: () => 'Buscando…' },
+            ajax: {
+                url,
+                headers: cabeceras,
+                dataType: 'json',
+                data: (params) => ({ q: params.term, _type: 'query', ...datos }),
+                processResults: (data) => ({ results: data.data }),
+            },
+        });
+
+        // Los propietarios se buscan en Máximo: así aparecen también por su inmueble
+        const propietarios = opciones('api/inmueble-combo');
+        propietarios.ajax.data = (params) => ({ search: params.term });
+        $('#id_nit_recibo').select2(propietarios);
+        $('#id_comprobante_recibo').select2(opciones(base_url_erp + 'comprobantes/combo-comprobante', { tipo_comprobante: 0 }));
+
+        if (comprobantesRecibos && comprobantesRecibos.length === 1) {
+            const c = comprobantesRecibos[0];
+            $('#id_comprobante_recibo').append(new Option(`${c.codigo} - ${c.nombre}`, c.id, true, true)).trigger('change.select2');
         }
     }
-}
+
+    function cargarFormasPago() {
+        api('forma-pago/combo-forma-pago', 'GET', { type: 'ingresos' }).done((res) => {
+            estado.formasPago = (res.data || []).map((forma) => ({ ...forma, valor: 0 }));
+            pintarFormasPago();
+            refrescar();
+        }).fail((err) => error(err, 'No se pudieron cargar las formas de pago'));
+    }
+
+    window.reciboInit = function () {
+        estado.formasPago = [];
+        limpiarEstado();
+        eventos();
+        combos();
+        fechaActual();
+        pintarFilas();
+        pintarFormasPago();
+        modo();
+        refrescar();
+        cargarFormasPago();
+        consecutivoSiguiente();
+        $('.water').hide();
+    };
+})(window, jQuery);

@@ -14,6 +14,7 @@ use App\Http\Controllers\Sistema\PasarelaController;
 //PORTAFOLIO
 use App\Http\Controllers\Portafolio\NitController;
 use App\Http\Controllers\Portafolio\ReciboController;
+use App\Http\Controllers\Portafolio\CapturaDocumentoController;
 use App\Http\Controllers\Portafolio\CarteraController;
 //TABLAS
 use App\Http\Controllers\Sistema\ZonasController;
@@ -135,6 +136,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		Route::get('/conceptofacturacion', [ConceptoFacturacionController::class, 'index'])->middleware('permission:concepto_facturacion read');
 		//OPERACIONES
 		Route::get('/recibo', [ReciboController::class, 'index'])->middleware('permission:recibo read');
+		Route::get('/documentogeneral', [CapturaDocumentoController::class, 'index'])->middleware('permission:documentogeneral read');
 		Route::get('/pagotransferencia', [ReciboController::class, 'indexPagos'])->middleware('permission:pagotransferencia read');
 		Route::get('/facturacion', [FacturacionController::class, 'index'])->middleware('permission:facturacion read');
 		Route::get('/facturacion2', [Facturacion2Controller::class, 'index'])->middleware('permission:facturacion read');

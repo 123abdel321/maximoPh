@@ -101,6 +101,7 @@ const modulos = {
     'facturacion': 'operaciones',
     'facturacion2': 'operaciones',
     'recibo': 'operaciones',
+    'documentogeneral': 'operaciones',
     'cuotasmultas': 'operaciones',
     'estadocuenta': 'administrativo',
     'usuarios': 'configuracion',

@@ -2,34 +2,23 @@
 
 namespace App\Http\Controllers\Portafolio;
 
-use DB;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Validator;
 //MODELS
-use App\Models\Sistema\Entorno;
-use App\Models\Portafolio\Nits;
+use App\Models\Empresa\Empresa;
 use App\Models\Portafolio\Comprobantes;
-use App\Models\Sistema\ConceptoFacturacion;
-
 
 class ReciboController extends Controller
 {
-    public function index ()
+    /** La captura es la misma de Portafolio ERP: lo que pide pasa por PuenteErpController. */
+    public function index (Request $request)
     {
-        $id_cuenta_intereses = Entorno::where('nombre', 'id_cuenta_intereses')->first()->valor;
-        $ordenCuentas = ConceptoFacturacion::select('id_cuenta_cobrar')
-            ->orderBy('orden', 'ASC')
-            ->pluck('id_cuenta_cobrar')
-            ->toArray();
+        $empresa = Empresa::where('token_db_maximo', $request->user()->has_empresa)->first();
 
-        array_unshift($ordenCuentas, $id_cuenta_intereses);
-        $ordenCuentas = array_flip($ordenCuentas);
-        
         $data = [
             'comprobantes' => Comprobantes::where('tipo_comprobante', Comprobantes::TIPO_INGRESOS)->get(),
-            'ordenCuentas' => $ordenCuentas
+            // Para abrir el PDF público del recibo en Portafolio (recibos-print lo recibe en base64)
+            'tokenDb' => $empresa && $empresa->token_db_portafolio ? base64_encode($empresa->token_db_portafolio) : '',
         ];
 
         return view('pages.operaciones.recibo.recibo-view', $data);
@@ -37,7 +26,6 @@ class ReciboController extends Controller
 
     public function indexPagos ()
     {
-        return view('pages.operaciones.pago_transferencia.pago_transferencia-view'); 
+        return view('pages.operaciones.pago_transferencia.pago_transferencia-view');
     }
-
 }
