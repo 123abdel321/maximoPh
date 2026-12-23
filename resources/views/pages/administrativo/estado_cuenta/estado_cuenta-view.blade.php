@@ -1,70 +1,84 @@
-<div class="container-fluid py-2">
-    <div class="row">
+<link href="/assets/css/sistema/estado-cuenta.css?v={{ urlencode(config('app.version')) }}" rel="stylesheet" />
 
-        <div id="totales_estado_cuenta" style="content-visibility: auto; overflow: auto; display: block; margin-top: -5px;">
+<div class="ec">
 
-            @include('pages.administrativo.estado_cuenta.estado_cuenta-total')
+    {{-- Lo que debe, el descuento por pronto pago y los botones para pagar --}}
+    @include('pages.administrativo.estado_cuenta.estado_cuenta-total')
 
-        </div>
+    <div class="ec-cuerpo">
 
-        <div class="row" style="z-index: 9; margin-top: 7px;">
-            <div class="col-12 col-md-12 col-sm-12">
-                <button type="button" class="btn btn-primary btn-sm" id="generatePagoEstadoCuenta" style="display: none;">
-                    <i class="far fa-money-bill-alt" style="font-size: 15px; vertical-align: middle;"></i>&nbsp;&nbsp;Pasarela de pago
+        <section class="ec-caja">
+            <nav class="ec-tabs" role="tablist" aria-label="Estado de cuenta">
+                <button type="button" class="ec-tab activo" id="button_estado_cuenta" role="tab" aria-selected="true" onclick="showViewEstadoCuenta(1)">
+                    <i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Estado de cuenta
                 </button>
-                <button type="button" class="btn btn-primary btn-sm" id="generatePagoEstadoCuentaDisabled" style="box-shadow: none; color: white;" disabled>
-                    <i class="far fa-money-bill-alt" style="font-size: 15px; vertical-align: middle;"></i>&nbsp;&nbsp;Pasarela de pago
+                <button type="button" class="ec-tab" id="button_historico_pagos" role="tab" aria-selected="false" onclick="showViewEstadoCuenta(2)">
+                    <i class="fas fa-receipt" aria-hidden="true"></i> Mis pagos <span class="ec-cuenta cifra" id="pagos_estado_cuenta">0</span>
                 </button>
-                &nbsp;
-                <button type="button" class="btn btn-dark btn-sm" id="generateComprobanteEstadoCuenta" style="display: none;">
-                    <i class="fas fa-file-invoice-dollar" style="font-size: 15px; vertical-align: middle;"></i>&nbsp;&nbsp;Adjuntar comprobante
+                <button type="button" class="ec-tab" id="button_historico_cxc" role="tab" aria-selected="false" onclick="showViewEstadoCuenta(3)">
+                    <i class="fas fa-file-lines" aria-hidden="true"></i> Cuentas de cobro <span class="ec-cuenta cifra" id="cuenta_cobro_estado_cuenta">0</span>
                 </button>
-                <button type="button" class="btn btn-dark btn-sm" id="generateComprobanteEstadoCuentaDisabled" style="box-shadow: none; color: white;" disabled>
-                    <i class="fas fa-file-invoice-dollar" style="font-size: 15px; vertical-align: middle;"></i>&nbsp;&nbsp;Adjuntar comprobante
-                </button>
-                <button type="button" class="btn btn-light btn-sm" id="reloadEstadoCuenta" style="padding: 8px;">
-                    <i class="fas fa-sync-alt"></i>
-                </button>
-            </div>
-        </div>
+            </nav>
 
-        <div id="table_estado_cuenta" class="card mb-4" style="content-visibility: auto; overflow: auto;">
-            <div class="card-body">
-                
+            <div id="table_estado_cuenta" class="ec-panel" role="tabpanel">
+                <div class="ec-panel-cabeza">
+                    <div>
+                        <h3>Detalle de tu saldo</h3>
+                        <p>Cada concepto con lo facturado, lo que has abonado y lo que queda por pagar.</p>
+                    </div>
+                </div>
                 @include('pages.administrativo.estado_cuenta.estado_cuenta-table')
-
             </div>
-        </div>
 
-        <div id="table_pagos_estado_cuenta" class="card mb-4" style="content-visibility: auto; overflow: auto; display: none;">
-            <div class="card-body">
-                
+            <div id="table_pagos_estado_cuenta" class="ec-panel" role="tabpanel" style="display: none;">
+                <div class="ec-panel-cabeza">
+                    <div>
+                        <h3>Mis pagos</h3>
+                        <p>Los comprobantes pendientes los revisa la administración; mientras tanto puedes editarlos o eliminarlos.</p>
+                    </div>
+                </div>
                 @include('pages.administrativo.estado_cuenta.estado_cuenta_pagos-table')
-
             </div>
-        </div>
 
-        <div id="table_facturas_estado_cuenta" class="card mb-4" style="content-visibility: auto; overflow: auto; display: none;">
-            <div class="card-body">
-                
+            <div id="table_facturas_estado_cuenta" class="ec-panel" role="tabpanel" style="display: none;">
+                <div class="ec-panel-cabeza">
+                    <div>
+                        <h3>Cuentas de cobro</h3>
+                        <p>Descarga la cuenta de cobro de cada mes.</p>
+                    </div>
+                </div>
                 @include('pages.administrativo.estado_cuenta.estado_cuenta_facturas-table')
-
             </div>
-        </div>
+        </section>
 
-        @include('pages.administrativo.estado_cuenta.estado_cuenta-form')
-
-        <script>
-            
-            var $idNitEstadoCuenta = @json($id_nit);
-            var $idComprobante = @json($id_comprobante);
-            var $pasarela_pagos = @json($pasarela_pagos);
-            var $idCuentaIngreso = @json($id_cuenta_ingreso);
-            var $idFormaPagoComprobante = @json($id_forma_pago_comprobante);
-            
-            var $numeroDocumentoEstadoCuenta = @json($numero_documento);
-            
-        </script>
+        <aside class="ec-lado">
+            <section class="ec-caja ec-como">
+                <h4>¿Cómo pago?</h4>
+                <ol class="ec-pasos">
+                    @if ($pasarela_pagos)
+                        <li><b>Paga en línea</b><span>Con PSE o tarjeta, desde el botón «Pagar en línea». Se aplica al instante.</span></li>
+                        <li><b>O paga por transferencia</b><span>Y luego usa «Adjuntar comprobante» para subir la foto o captura.</span></li>
+                    @else
+                        <li><b>Paga por transferencia o consignación</b><span>A la cuenta de tu copropiedad.</span></li>
+                        <li><b>Adjunta el comprobante</b><span>Sube la foto o captura con el botón «Adjuntar comprobante».</span></li>
+                    @endif
+                    <li><b>Listo</b><span>Lo verás en «Mis pagos». Cuando la administración lo apruebe, podrás imprimir tu recibo.</span></li>
+                </ol>
+            </section>
+        </aside>
 
     </div>
+
+    @include('pages.administrativo.estado_cuenta.estado_cuenta-form')
+
+    <script>
+        var $idNitEstadoCuenta = @json($id_nit);
+        var $idComprobante = @json($id_comprobante);
+        var $pasarela_pagos = @json($pasarela_pagos);
+        var $idCuentaIngreso = @json($id_cuenta_ingreso);
+        var $idFormaPagoComprobante = @json($id_forma_pago_comprobante);
+
+        var $numeroDocumentoEstadoCuenta = @json($numero_documento);
+    </script>
+
 </div>

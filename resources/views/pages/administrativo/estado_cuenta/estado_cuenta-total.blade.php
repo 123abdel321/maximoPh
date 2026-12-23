@@ -1,61 +1,70 @@
-<div class="row ">
+<section class="ec-hero">
+    <div class="ec-hero-fondo" aria-hidden="true"></div>
+    <div class="ec-hero-in">
 
-    <div class="col-12 col-sm-4 col-md-4" style="margin-top: 5px; padding-bottom: 5px;">
-        <div id="button_estado_cuenta" style="height: 100%;" class="card button-totals" onclick="showViewEstadoCuenta(1)">
-            <div class="card-body p-2">
-                <p class="text-sm mb-0 text-uppercase font-weight-bold">Consultar estado de cuenta</p>
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <div class="ec-saldo">
+            <div class="ec-arriba">
+                <span class="ec-eyebrow">Estado de cuenta</span>
+                <span class="ec-estado" id="ec_estado">Consultando…</span>
+            </div>
+            <p class="ec-saldo-label">Total a pagar</p>
+            <div class="ec-saldo-cifra cifra"><span class="ec-signo">$</span><span id="total_estado_cuenta">0</span></div>
 
-                    <h5 id="total_estado_cuenta" class="font-weight-bolder mb-0">
-                        0
-                    </h5>
-
-                    <span id="descuento_wrapper" style="display:none; font-weight:600;">
-                        Menos descuento <span id="descuento_estado_cuenta" style="color:#dc3545;">0</span>
-                    </span>
-
-                    <span id="total_final_wrapper" style="display:none; font-weight:700; font-size: 15px;">
-                        = <span id="total_final_estado_cuenta" style="color:#40b900;">0</span>
-                    </span>
-
-                </div>
-                <div class="icon icon-shape bg-gradient-info shadow-info text-center rounded-circle" style="width: 30px !important; height: 30px !important; margin-top: -45px; float: inline-end;">
-                    <i class="fas fa-money-check-alt text-lg opacity-10" style="top: 5px !important; font-size: 14px !important;" aria-hidden="true"></i>
-                </div>
+            <div class="ec-extras">
+                {{-- El JS los muestra con .show(): por eso display y no [hidden] --}}
+                <span class="ec-chip pronto" id="descuento_wrapper" style="display: none;">
+                    <i class="fas fa-bolt" aria-hidden="true"></i>
+                    Pronto pago: ahorras $<b class="cifra" id="descuento_estado_cuenta">0</b>
+                    <span id="total_final_wrapper" style="display: none;">· pagas $<b class="cifra" id="total_final_estado_cuenta">0</b></span>
+                </span>
+                <span class="ec-chip favor" id="divider_total_estado_cuenta" style="display: none;">
+                    <i class="fas fa-piggy-bank" aria-hidden="true"></i>
+                    Saldo a favor $<b class="cifra" id="total_estado_cuentaxp">0</b>
+                </span>
             </div>
         </div>
+
+        <div class="ec-acciones">
+            @if ($pasarela_pagos)
+                <button type="button" class="ec-btn principal" id="generatePagoEstadoCuenta" style="display: none;">
+                    <i class="fas fa-credit-card" aria-hidden="true"></i> Pagar en línea
+                </button>
+                <button type="button" class="ec-btn principal" id="generatePagoEstadoCuentaDisabled" disabled>
+                    <i class="fas fa-credit-card" aria-hidden="true"></i> Pagar en línea
+                </button>
+            @endif
+            <button type="button" class="ec-btn {{ $pasarela_pagos ? 'claro' : 'principal' }}" id="generateComprobanteEstadoCuenta" style="display: none;">
+                <i class="fas fa-paperclip" aria-hidden="true"></i> Adjuntar comprobante
+            </button>
+            <button type="button" class="ec-btn {{ $pasarela_pagos ? 'claro' : 'principal' }}" id="generateComprobanteEstadoCuentaDisabled" disabled>
+                <i class="fas fa-paperclip" aria-hidden="true"></i> Adjuntar comprobante
+            </button>
+            <button type="button" class="ec-btn claro icono" id="reloadEstadoCuenta" title="Actualizar" aria-label="Actualizar">
+                <i class="fas fa-rotate-right" aria-hidden="true"></i>
+            </button>
+        </div>
+
     </div>
 
-    <div class="col-12 col-sm-4 col-md-4" style="margin-top: 5px; padding-bottom: 5px;">
-        <div id="button_historico_pagos" style="height: 100%;" class="card button-totals" onclick="showViewEstadoCuenta(2)">
-            <div class="card-body p-2">
-                <p class="text-sm mb-0 text-uppercase font-weight-bold">Consultar historico de pagos</p>
-                <div style="display: flex;">
-                    <h5 id="pagos_estado_cuenta" class="font-weight-bolder">
-                        0
-                    </h5>
-                </div>
-                <div class="icon icon-shape bg-gradient-warning shadow-warning text-center rounded-circle" style="width: 30px !important; height: 30px !important; margin-top: -45px; float: inline-end;">
-                    <i class="fas fa-receipt text-lg opacity-10" style="top: 6px !important;" aria-hidden="true"></i>
-                </div>
-            </div>
+    {{-- Portafolio ERP: siempre a la vista, pegado al saldo --}}
+    <div class="ec-erp" aria-label="Portafolio ERP">
+        <img class="ec-erp-logo" src="https://app.portafolioerp.com/img/logo_contabilidad.png" alt="" width="34" height="34" loading="lazy" decoding="async">
+        <div class="ec-erp-texto">
+            <small>Tus pagos se contabilizan al instante con</small>
+            <b>Portafolio ERP</b>
+            <span class="ec-erp-pitch">¿Tienes un negocio? Llévalo con el mismo sistema.</span>
+        </div>
+        <ul class="ec-erp-lista">
+            <li><i class="fas fa-file-invoice" aria-hidden="true"></i> Facturación electrónica</li>
+            <li><i class="fas fa-calculator" aria-hidden="true"></i> Contabilidad</li>
+            <li><i class="fas fa-users" aria-hidden="true"></i> Nómina</li>
+            <li><i class="fas fa-boxes-stacked" aria-hidden="true"></i> Inventario y POS</li>
+        </ul>
+        <div class="ec-erp-acc">
+            <a class="ec-btn erp" href="https://portafolioerp.com" target="_blank" rel="noopener">Conocer <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            <a class="ec-btn claro icono" href="https://wa.me/573332475846?text={{ rawurlencode('Hola, vi Portafolio ERP en Máximo PH y quiero conocerlo para mi negocio') }}" target="_blank" rel="noopener" title="Hablar con un asesor por WhatsApp" aria-label="Hablar con un asesor por WhatsApp">
+                <i class="fab fa-whatsapp" aria-hidden="true"></i>
+            </a>
         </div>
     </div>
-
-    <div class="col-12 col-sm-4 col-md-4" style="margin-top: 5px; padding-bottom: 5px;">
-        <div id="button_historico_cxc" style="height: 100%;" class="card button-totals" onclick="showViewEstadoCuenta(3)">
-            <div class="card-body p-2">
-                <p class="text-sm mb-0 text-uppercase font-weight-bold">Consultar historico cuentas cobro</p>
-                <div style="display: flex;">
-                    <h5 id="cuenta_cobro_estado_cuenta" class="font-weight-bolder">
-                        0
-                    </h5>
-                </div>
-                <div class="icon icon-shape bg-gradient-success shadow-success text-center rounded-circle" style="width: 30px !important; height: 30px !important; margin-top: -45px; float: inline-end;">
-                    <i class="ni ni-building text-lg opacity-10" style="top: 6px !important;" aria-hidden="true"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-</div>
+</section>

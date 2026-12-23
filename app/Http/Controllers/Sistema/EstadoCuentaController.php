@@ -458,6 +458,8 @@ class EstadoCuentaController extends Controller
                         'valor' => $detalle->valor,
                         'fecha_manual' => $detalle->fecha_manual,
                         'concepto' => $detalle->concepto,
+                        // Cruce de anticipos: saldo a favor que se descontó en esta cuenta de cobro
+                        'naturaleza_opuesta' => (bool) ($detalle->naturaleza_opuesta ?? false),
                         'total' => false
                     ];
                 }

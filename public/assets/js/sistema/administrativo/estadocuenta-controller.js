@@ -2,9 +2,29 @@ var totalCuentasPagar = 0;
 var comprobanteFile = null;
 var estado_cuenta_table = null;
 var estado_cuenta_pagos_table = null;
-var estado_cuenta_facturas_table = null;
+var ec_cxc_peticion = null;
 var adjuntar_pagar_estado_cuenta = false
 var channelEstadoCuenta = pusher.subscribe('estado-cuenta-'+localStorage.getItem("notificacion_code"));
+
+/* Pesos sin decimales de relleno: $ 120,000 o $ 120,000.5 */
+function ecPesos(valor) {
+    if (valor === '' || valor === null || valor === undefined) return '';
+    var n = parseFloat(valor);
+    if (isNaN(n)) return valor;
+    return '$ ' + new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);
+}
+
+function ecEscapar(texto) {
+    return $('<i>').text(texto ?? '').html();
+}
+
+/* Las filas que arma el servidor (totales, al día, saldo a favor) se muestran con palabras claras */
+function ecConcepto(concepto) {
+    if (concepto == 'SIN CUENTAS POR PAGAR') return '<i class="fas fa-circle-check" aria-hidden="true"></i>&nbsp; Estás al día: no tienes cuentas por pagar';
+    if (concepto == 'TOTALES') return 'Total';
+    if (concepto == 'SALDO A FAVOR') return '<i class="fas fa-piggy-bank" aria-hidden="true"></i>&nbsp; Saldo a favor';
+    return ecEscapar(concepto);
+}
 
 function estadocuentaInit() {
 
@@ -30,30 +50,18 @@ function estadocuentaInit() {
             url: base_url + 'estadocuenta',
         },
         columns: [
-            {"data":'concepto'},
+            {"data":'concepto', render: function (valor) { return ecConcepto(valor); }},
             {"data":'fecha_manual'},
             {"data":'documento_referencia'},
-            {"data":'total_facturas', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right'},
-            {"data":'total_abono', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right'},
-            {"data":'saldo', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right'}
+            {"data":'total_facturas', render: ecPesos, className: 'dt-body-right'},
+            {"data":'total_abono', render: ecPesos, className: 'dt-body-right'},
+            {"data":'saldo', render: ecPesos, className: 'dt-body-right'}
         ],
         'rowCallback': function(row, data, index){
-            if (data.tipo_cuenta == 'cxp') {
-                $('td', row).css('background-color', '#acf3ff');
-                return;
-            }
-            if (data.concepto == 'SIN CUENTAS POR PAGAR') {
-                $('td', row).css('background-color', 'rgb(11 177 158)');
-                $('td', row).css('font-weight', 'bold');
-                $('td', row).css('color', 'white');
-                return;
-            }
-            if (data.concepto == 'TOTALES') {
-                $('td', row).css('background-color', '#065664');
-                $('td', row).css('font-weight', 'bold');
-                $('td', row).css('color', 'white');
-                return;
-            }
+            $(row).removeClass('ec-fila-favor ec-fila-aldia ec-fila-total');
+            if (data.tipo_cuenta == 'cxp') return $(row).addClass('ec-fila-favor');
+            if (data.concepto == 'SIN CUENTAS POR PAGAR') return $(row).addClass('ec-fila-aldia');
+            if (data.concepto == 'TOTALES') return $(row).addClass('ec-fila-total');
         },
     });
 
@@ -86,19 +94,19 @@ function estadocuentaInit() {
         },
         columns: [
             {"data":'fecha_manual'},
-            {"data":'total_abono', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right'},
+            {"data":'total_abono', render: ecPesos, className: 'dt-body-right'},
             {
                 "data": function (row, type, set){
                     if (row.estado == 1) {
-                        return '<span class="badge rounded-pill bg-success">Confirmado</span>';
+                        return '<span class="ec-insignia ok">Aprobado</span>';
                     }
                     if (row.estado == 2) {
-                        return '<span class="badge rounded-pill bg-warning">Pendiente</span>';
+                        return '<span class="ec-insignia aviso">En revisión</span>';
                     }
                     if (row.estado == 0) {
-                        return '<span class="badge rounded-pill bg-danger">Rechazado</span>';
+                        return '<span class="ec-insignia mal">Rechazado</span>';
                     }
-                    return;
+                    return '';
                 }
             },
             {
@@ -119,78 +127,20 @@ function estadocuentaInit() {
                 "data": function (row, type, set){
                     var html = '';
                     if (row.estado == 1) {
-                        html+= '<span id="imprimirrecibo_'+row.id+'" href="javascript:void(0)" class="btn badge btn-outline-dark imprimir-recibo" style="margin-bottom: 0rem !important; color: black; background-color: white !important;">Imprimir</span>';
+                        html+= '<button type="button" id="imprimirrecibo_'+row.id+'" class="ec-mini imprimir-recibo"><i class="fas fa-print" aria-hidden="true"></i> Recibo</button>';
                     }
                     if (row.estado == 2) {
-                        html+= '<span id="editpagoestado_'+row.id+'" href="javascript:void(0)" class="btn badge bg-gradient-success edit-pago-estado" style="margin-bottom: 0rem !important; min-width: 50px;">Editar</span>&nbsp;';
-                        html+= '<span id="deletepagoestado_'+row.id+'" href="javascript:void(0)" class="btn badge bg-gradient-danger drop-pago-estado" style="margin-bottom: 0rem !important; min-width: 50px;">Eliminar</span>';
+                        html+= '<button type="button" id="editpagoestado_'+row.id+'" class="ec-mini edit-pago-estado"><i class="fas fa-pen" aria-hidden="true"></i> Editar</button>';
+                        html+= '<button type="button" id="deletepagoestado_'+row.id+'" class="ec-mini peligro drop-pago-estado"><i class="fas fa-trash-can" aria-hidden="true"></i> Eliminar</button>';
                     }
                     return html;
                 }
             },
         ],
         'rowCallback': function(row, data, index){
-            if (data.total) {
-                $('td', row).css('background-color', '#065664');
-                $('td', row).css('font-weight', 'bold');
-                $('td', row).css('color', 'white');
-                return;
-            }
-            if (data.estado == 2) {
-                $('td', row).css('background-color', '#fffaac');
-                return;
-            }
-        },
-    });
-
-    estado_cuenta_facturas_table = $('#estadoCuentaFacturasTable').DataTable({
-        pageLength: 100,
-        dom: 'Brt',
-        paging: false,
-        responsive: false,
-        processing: true,
-        serverSide: true,
-        fixedHeader: true,
-        deferLoading: 0,
-        initialLoad: false,
-        ordering: false,
-        language: lenguajeDatatable,
-        sScrollX: "100%",
-        fixedColumns : {
-            left: 0,
-            right : 1,
-        },
-        ajax:  {
-            type: "GET",
-            headers: headers,
-            url: base_url + 'estadocuenta-facturas',
-            data: function ( d ) {
-                d.fecha_desde = $('#fecha_desde_estado_cuenta_facturas').val();
-                d.fecha_hasta = $('#fecha_hasta_estado_cuenta_facturas').val();
-            }
-        },
-        columns: [
-            {"data":'documento_referencia', width: '140px'},
-            {"data":'valor', render: $.fn.dataTable.render.number(',', '.', 2, ''), className: 'dt-body-right', width: '140px'},
-            {"data":'fecha_manual',  width: '80px'},
-            {"data":'concepto'},
-            {
-                "data": function (row, type, set){
-                    var html = '';
-                    if (row.total) {
-                        html+= '<span id="imprimirfactra_'+row.id+'" href="javascript:void(0)" class="btn badge btn-outline-dark imprimir-factura" style="margin-bottom: 0rem !important; color: black; background-color: white !important;">Imprimir</span>';
-                    }
-                    return html;
-                }, width: '60px'
-            },
-        ],
-        'rowCallback': function(row, data, index){
-            if (data.total) {
-                $('td', row).css('background-color', '#065664');
-                $('td', row).css('font-weight', 'bold');
-                $('td', row).css('color', 'white');
-                return;
-            }
+            $(row).removeClass('ec-fila-total ec-fila-pendiente');
+            if (data.total) return $(row).addClass('ec-fila-total');
+            if (data.estado == 2) return $(row).addClass('ec-fila-pendiente');
         },
     });
 
@@ -202,15 +152,20 @@ function estadocuentaInit() {
             $('#saveEstadoCuentaPago').hide();
             $('#updateEstadoCuentaPago').show();
 
+            // El ERP (updateComprobante) solo cambia el valor: la fecha y la foto no se tocan,
+            // así que solo se muestra el valor. La fecha va oculta porque el ERP la exige.
             $('#input_valor_pago_estado_cuenta').hide();
-            $('#input_fecha_pago_estado_cuenta').show();
+            $('#input_fecha_pago_estado_cuenta').hide();
             $('#input_valor_comprobante_estado_cuenta').show();
-            $('#input_imagen_comprobante_estado_cuenta').show();    
+            $('#input_imagen_comprobante_estado_cuenta').hide();
             $('#valor_pago_estado_cuenta').prop('required',false);
             $('#fecha_pago_estado_cuenta').prop('required',true);
             $('#valor_comprobante_estado_cuenta').prop('required',false);
             $('#imagen_comprobante_estado_cuenta').prop('required',false);
 
+            clearFormEstadoCuenta();
+            ecModoVentana('editar');
+            $('#saveEstadoCuentaPasarela').hide();
             $('#id_recibo_estado_cuenta_up').val(data.id);
             $('#fecha_pago_estado_cuenta').val(data.fecha_manual);
             $('#valor_comprobante_estado_cuenta').val(new Intl.NumberFormat("ja-JP").format(data.total_abono));
@@ -256,14 +211,6 @@ function estadocuentaInit() {
         });        
     }
 
-    if (estado_cuenta_facturas_table) {
-        estado_cuenta_facturas_table.on('click', '.imprimir-factura', function() {
-            var id = this.id.split('_')[1];
-            var data = getDataById(id, estado_cuenta_facturas_table);
-            window.open("/facturacion-show-pdf?id_nit="+data.id_nit+"&periodo="+data.fecha_manual, "_blank");
-        });
-    }
-
     $('#fecha_desde_estado_cuenta_pagos').val(dateNow.getFullYear()+'-01-01');
     $('#fecha_hasta_estado_cuenta_pagos').val(dateNow.getFullYear()+'-'+("0" + (dateNow.getMonth() + 1)).slice(-2)+'-'+("0" + (dateNow.getDate())).slice(-2));
     $('#fecha_desde_estado_cuenta_facturas').val(dateNow.getFullYear()+'-01-01');
@@ -305,8 +252,8 @@ $(document).on('click', '#generatePagoEstadoCuenta', function () {
     adjuntar_pagar_estado_cuenta = true;
     fecha = dateNow.getFullYear()+'-'+("0" + (dateNow.getMonth() + 1)).slice(-2)+'-'+("0" + (dateNow.getDate())).slice(-2);
     clearFormEstadoCuenta();
-    $("#textEstadoCuentaPagoCreate").text('Deuda total: ' + new Intl.NumberFormat("ja-JP").format(totalCuentasPagar));
-    
+    ecModoVentana('pasarela');
+
     $('#valor_pago_estado_cuenta').val(new Intl.NumberFormat("ja-JP").format(totalCuentasPagar));
     $('#fecha_pago_estado_cuenta').val(fecha);
     $("#saveEstadoCuentaPago").show();
@@ -336,8 +283,7 @@ $(document).on('click', '#generatePagoEstadoCuenta', function () {
 $(document).on('click', '#generateComprobanteEstadoCuenta', function () {
     adjuntar_pagar_estado_cuenta = false;
     clearFormEstadoCuenta();
-    
-    $("#textEstadoCuentaPagoCreate").text('Deuda total: ' + new Intl.NumberFormat("ja-JP").format(totalCuentasPagar));
+    ecModoVentana('comprobante');
     $('#valor_comprobante_estado_cuenta').val(new Intl.NumberFormat("ja-JP").format(totalCuentasPagar));
 
     $('#fecha_pago_estado_cuenta').val("");
@@ -358,7 +304,6 @@ $(document).on('click', '#generateComprobanteEstadoCuenta', function () {
     $('#valor_comprobante_estado_cuenta').prop('required',false);
     $('#imagen_comprobante_estado_cuenta').prop('required',false);
 
-    $('#imagenes_pasarela').show();
     $("#saveEstadoCuentaPago").show();
     $("#saveEstadoCuentaPasarela").hide();
 
@@ -613,17 +558,17 @@ $(document).on('change', '#estado_estado_cuenta_pagos', function () {
 });
 
 $(document).on('change', '#fecha_desde_estado_cuenta_facturas', function () {
-    estado_cuenta_facturas_table.ajax.reload();
+    cargarCuentasCobro();
 });
 
 $(document).on('change', '#fecha_hasta_estado_cuenta_facturas', function () {
-    estado_cuenta_facturas_table.ajax.reload();
+    cargarCuentasCobro();
 });
 
 function showViewEstadoCuenta(tipo) {
-    $('#button_estado_cuenta').removeClass("button-totals-selected").addClass('button-totals');
-    $('#button_historico_pagos').removeClass("button-totals-selected").addClass('button-totals');
-    $('#button_historico_cxc').removeClass("button-totals-selected").addClass('button-totals');
+    var pestanas = { 1: '#button_estado_cuenta', 2: '#button_historico_pagos', 3: '#button_historico_cxc' };
+    $('.ec-tab').removeClass('activo').attr('aria-selected', 'false');
+    $(pestanas[tipo]).addClass('activo').attr('aria-selected', 'true');
 
     $('#reloadEstadoCuenta').hide();
     $('#table_estado_cuenta').hide();
@@ -650,7 +595,6 @@ function showViewEstadoCuenta(tipo) {
                 if ($pasarela_pagos) $('#generatePagoEstadoCuentaDisabled').show();
                 $('#generateComprobanteEstadoCuentaDisabled').show();
             }
-            $('#button_estado_cuenta').removeClass("button-totals").addClass("button-totals-selected");
             break;
         case 2:
             $('#table_estado_cuenta').hide();
@@ -658,14 +602,12 @@ function showViewEstadoCuenta(tipo) {
             $('#table_pagos_estado_cuenta').show();
             $('#table_facturas_estado_cuenta').hide();
             estado_cuenta_pagos_table.ajax.reload();
-            $('#button_historico_pagos').removeClass("button-totals").addClass("button-totals-selected");
             break;
         case 3:
             $('#table_estado_cuenta').hide();
             $('#table_pagos_estado_cuenta').hide();
             $('#table_facturas_estado_cuenta').show();
-            estado_cuenta_facturas_table.ajax.reload();
-            $('#button_historico_cxc').removeClass("button-totals").addClass("button-totals-selected");
+            cargarCuentasCobro();
             break;
         default:
             break;
@@ -716,8 +658,13 @@ function getTotalesEstadoCuenta(showButtonPay = true)  {
             var descuento = res.data.total_descuento || 0;
             var totalFinal = totalPagar - descuento;
 
-            var countA = new CountUp('total_estado_cuenta', 0, totalPagar);
-            countA.start();
+            $('#descuento_wrapper').hide();
+            $('#total_final_wrapper').hide();
+
+            // Al día o con saldo pendiente, en el encabezado
+            var $estado = $('#ec_estado').removeClass('al-dia pendiente');
+            if (totalPagar > 0) $estado.addClass('pendiente').text('Saldo pendiente');
+            else $estado.addClass('al-dia').text('Estás al día');
 
             if(descuento > 0){
 
@@ -764,7 +711,35 @@ function clearFormEstadoCuenta() {
     $('#valor_comprobante_estado_cuenta').val('');
     $('#valor_pago_estado_cuenta').val('');
     $('#imagen_comprobante_estado_cuenta').val('');
+    // Sin esto, el siguiente comprobante se enviaba con la foto del anterior
+    comprobanteFile = null;
+    $('#vistaPreviaComprobante').attr('src', '').hide();
+    $('#ec_subir').removeClass('con-archivo');
+    $('#ec_subir_texto').text('Toca para subir la foto del comprobante');
+    $('#ec_subir_ayuda').text('o arrástrala aquí · JPG o PNG');
+    $('#estadoCuentaPagoForm').removeClass('was-validated');
 }
+
+/* Ventana de pago: en línea, adjuntar comprobante o editar uno pendiente */
+function ecModoVentana(modo) {
+    var saldo = ecPesos(totalCuentasPagar || 0);
+    var enLinea = modo === 'pasarela';
+
+    $('#imagenes_pasarela').toggle(enLinea);
+    $('#ec_ayuda_comprobante').toggle(modo === 'comprobante');
+    $('#textEstadoCuentaPagoCreate').toggle(modo !== 'editar').text(enLinea ? 'Pagar en línea' : 'Adjuntar comprobante');
+    $('#textEstadoCuentaPagoUpdate').toggle(modo === 'editar');
+    $('#ec_modal_icono').attr('class', enLinea ? 'fas fa-credit-card' : 'fas fa-paperclip');
+    $('#ec_modal_sub').text(
+        modo === 'editar' ? 'Aquí puedes corregir el valor. Para cambiar la foto o la fecha, elimínalo y adjúntalo de nuevo.'
+        : enLinea ? 'Tu saldo es ' + saldo + '. Puedes pagarlo todo o un abono.'
+        : 'Tu saldo es ' + saldo + '.'
+    );
+}
+
+/* Resalta la zona al arrastrar una foto encima */
+$(document).on('dragenter dragover', '#ec_subir', function () { $(this).addClass('arrastrando'); });
+$(document).on('dragleave drop', '#ec_subir', function () { $(this).removeClass('arrastrando'); });
 
 function readFileEstadoCuenta(input) {
     if (input.files && input.files[0]) {
@@ -775,12 +750,22 @@ function readFileEstadoCuenta(input) {
         const isHeic = fileName.endsWith('.heic') || fileName.endsWith('.heif');
         
         if (isHeic) {
-            agregarToast('exito', 'Creación exitosa', 'Formato HEIC no compatible. Por favor, tome la foto en formato JPEG o cambie la configuración:\n' +
+            agregarToast('warning', 'Formato no compatible', 'Formato HEIC no compatible. Por favor, tome la foto en formato JPEG o cambie la configuración:\n' +
                 'Configuración > Cámara > Formatos > Seleccione "Más Compatible"', false);
             input.value = ''; // Limpiar input
             return;
         }
-        
+
+        if (file.type && file.type.indexOf('image/') !== 0) {
+            agregarToast('warning', 'Archivo no compatible', 'Sube una foto o captura del comprobante (JPG o PNG).', false);
+            input.value = '';
+            return;
+        }
+
+        $('#ec_subir').addClass('con-archivo');
+        $('#ec_subir_texto').text(file.name);
+        $('#ec_subir_ayuda').text('Toca para cambiarla');
+
         const reader = new FileReader();
         
         reader.onload = function (e) {
@@ -856,4 +841,117 @@ $(document).on('click', '#reloadEstadoCuenta', function () {
     showViewEstadoCuenta(1);
     getTotalesEstadoCuenta();
     estado_cuenta_table.ajax.reload();
+});
+/* ============================================================
+   CUENTAS DE COBRO: una tarjeta por mes con su detalle
+   El servidor manda cada cuenta como una fila total seguida de sus conceptos.
+   ============================================================ */
+var EC_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/* "2026-12-01" → { mes: 'diciembre', corto: 'DIC', anio: '2026' } sin pasar por Date (evita el desfase de zona horaria) */
+function ecMes(fecha) {
+    var p = String(fecha || '').split('-');
+    var mes = EC_MESES[parseInt(p[1], 10) - 1];
+    if (!mes) return { mes: fecha || '', corto: '', anio: '' };
+    return { mes: mes, corto: mes.substring(0, 3).toUpperCase(), anio: p[0] };
+}
+
+function ecAgruparCuentas(filas) {
+    var cuentas = [];
+    filas.forEach(function (fila) {
+        if (fila.total) {
+            cuentas.push({ id: fila.id, id_nit: fila.id_nit, fecha: fila.fecha_manual, valor: parseFloat(fila.valor) || 0, conceptos: [] });
+        } else if (cuentas.length) {
+            cuentas[cuentas.length - 1].conceptos.push(fila);
+        }
+    });
+    return cuentas;
+}
+
+function ecTarjetaCuenta(cuenta, indice) {
+    var m = ecMes(cuenta.fecha);
+    var abierta = indice === 0;
+    var cobros = cuenta.conceptos.filter(function (c) { return !c.naturaleza_opuesta; }).length;
+    var cruces = cuenta.conceptos.length - cobros;
+
+    var detalle = cuenta.conceptos.map(function (c) {
+        var cruce = !!c.naturaleza_opuesta;
+        var nombre = cruce ? String(c.concepto || '').replace(/^CRUCE ANTICIPOS\s*/i, '') : c.concepto;
+        return '<li class="' + (cruce ? 'cruce' : '') + '">'
+            + '<div class="ec-cxc-concepto">'
+            +   '<b>' + ecEscapar(nombre) + '</b>'
+            +   '<small>' + (cruce ? '<i class="fas fa-piggy-bank" aria-hidden="true"></i> Pagado con tu saldo a favor' : ecEscapar(c.documento_referencia)) + '</small>'
+            + '</div>'
+            + '<span class="ec-cxc-valor cifra">' + (cruce ? '− ' : '') + ecPesos(c.valor) + '</span>'
+            + '</li>';
+    }).join('');
+
+    var resumen = cobros + (cobros === 1 ? ' concepto' : ' conceptos') + (cruces ? ' · ' + cruces + (cruces === 1 ? ' cruce' : ' cruces') + ' con saldo a favor' : '');
+
+    return '<article class="ec-cxc' + (abierta ? ' abierta' : '') + '">'
+        + '<div class="ec-cxc-cabeza">'
+        +   '<div class="ec-cxc-fecha" aria-hidden="true"><b>' + m.corto + '</b><span>' + m.anio + '</span></div>'
+        +   '<div class="ec-cxc-titulo">'
+        +     '<h4>Cuenta de cobro de ' + m.mes + ' ' + m.anio + (indice === 0 ? ' <span class="ec-cxc-nueva">Más reciente</span>' : '') + '</h4>'
+        +     '<small>' + resumen + '</small>'
+        +   '</div>'
+        +   '<div class="ec-cxc-total"><small>Total</small><b class="cifra">' + ecPesos(cuenta.valor) + '</b></div>'
+        +   '<div class="ec-cxc-acc">'
+        +     '<button type="button" class="ec-mini principal ec-cxc-pdf" data-nit="' + ecEscapar(cuenta.id_nit) + '" data-periodo="' + ecEscapar(cuenta.fecha) + '"><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF</button>'
+        +     (cuenta.conceptos.length ? '<button type="button" class="ec-mini icono ec-cxc-ver" aria-expanded="' + abierta + '" aria-label="Ver detalle de ' + m.mes + ' ' + m.anio + '"><i class="fas fa-chevron-down" aria-hidden="true"></i></button>' : '')
+        +   '</div>'
+        + '</div>'
+        + (cuenta.conceptos.length ? '<ul class="ec-cxc-detalle">' + detalle + '</ul>' : '')
+        + '</article>';
+}
+
+function cargarCuentasCobro() {
+    var $lista = $('#ec_cxc_lista');
+    var $resumen = $('#ec_cxc_resumen');
+    if (!$lista.length) return;
+
+    if (ec_cxc_peticion) ec_cxc_peticion.abort();
+    $lista.attr('aria-busy', 'true').html('<div class="ec-cxc ec-cxc-esqueleto"></div><div class="ec-cxc ec-cxc-esqueleto"></div><div class="ec-cxc ec-cxc-esqueleto"></div>');
+    $resumen.text('');
+
+    ec_cxc_peticion = $.ajax({
+        url: base_url + 'estadocuenta-facturas',
+        method: 'GET',
+        headers: headers,
+        dataType: 'json',
+        data: {
+            fecha_desde: $('#fecha_desde_estado_cuenta_facturas').val(),
+            fecha_hasta: $('#fecha_hasta_estado_cuenta_facturas').val(),
+        },
+    }).done(function (res) {
+        var cuentas = ecAgruparCuentas((res && res.data) || []);
+        $lista.attr('aria-busy', 'false');
+
+        if (!cuentas.length) {
+            $lista.html('<div class="ec-vacio"><i class="fas fa-file-circle-check" aria-hidden="true"></i><b>No hay cuentas de cobro en estas fechas</b><span>Prueba con otro rango de fechas.</span></div>');
+            return;
+        }
+
+        var total = cuentas.reduce(function (s, c) { return s + c.valor; }, 0);
+        $resumen.html('<b>' + cuentas.length + '</b> ' + (cuentas.length === 1 ? 'cuenta de cobro' : 'cuentas de cobro') + ' · <b class="cifra">' + ecPesos(total) + '</b> facturado');
+        $lista.html(cuentas.map(ecTarjetaCuenta).join(''));
+    }).fail(function (err) {
+        if (err.statusText === 'abort') return;
+        $lista.attr('aria-busy', 'false').html('<div class="ec-vacio mal"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><b>No pudimos cargar tus cuentas de cobro</b><span>' + ecEscapar((err.responseJSON && err.responseJSON.message) || 'Intenta de nuevo en un momento.') + '</span></div>');
+    }).always(function () {
+        ec_cxc_peticion = null;
+    });
+}
+
+/* Abrir o cerrar el detalle: con el botón o tocando la cabecera */
+$(document).on('click', '.ec-cxc-cabeza', function (e) {
+    if ($(e.target).closest('.ec-cxc-pdf').length) return;
+    var $tarjeta = $(this).closest('.ec-cxc');
+    if (!$tarjeta.find('.ec-cxc-detalle').length) return;
+    var abierta = !$tarjeta.hasClass('abierta');
+    $tarjeta.toggleClass('abierta', abierta).find('.ec-cxc-ver').attr('aria-expanded', abierta);
+});
+
+$(document).on('click', '.ec-cxc-pdf', function () {
+    window.open('/facturacion-show-pdf?id_nit=' + encodeURIComponent($(this).data('nit')) + '&periodo=' + encodeURIComponent($(this).data('periodo')), '_blank');
 });
