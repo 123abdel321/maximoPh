@@ -29,16 +29,17 @@
             // Al volver de pagar se consulta de nuevo, sin esperar a que venza lo guardado
             .on('click', () => $(window).off('focus.suscripcionErp').one('focus.suscripcionErp', () => cargarSuscripcionErp(true)));
 
+        boton.append(' <i class="fas fa-arrow-right" aria-hidden="true"></i>');
         $('<section class="ini-sus" role="alert"></section>')
             .addClass(vencida ? 'ini-sus-vencida' : 'ini-sus-por_vencer')
-            .append(
-                '<i class="ini-sus-icono fas fa-exclamation" aria-hidden="true"></i>',
+            .append($('<div class="ini-sus-fila"></div>').append(
+                '<span class="ini-sus-icono" aria-hidden="true"><i class="fas fa-exclamation"></i></span>',
                 $('<div class="ini-sus-texto"></div>').append($('<h2></h2>').text(titulo), $('<p></p>').text(texto)),
                 $('<div class="ini-sus-pago"></div>').append(
-                    $('<span>Total a pagar </span>').append($('<strong></strong>').text('$ ' + Number(aviso.total).toLocaleString('es-CO'))),
+                    $('<span class="ini-sus-total"><small>Total</small></span>').append($('<strong></strong>').text('$ ' + Number(aviso.total).toLocaleString('es-CO'))),
                     boton
                 )
-            )
+            ))
             .appendTo(caja);
     }
 

@@ -223,6 +223,13 @@ if (iconSidenav) {
     iconSidenav.addEventListener("click", toggleSidenavMaximoClose);
 }
 
+// Esc cierra el menú (el primero en el buscador lo limpia)
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !sidenav.classList.contains('side-nav-maximo-open')) return;
+    if (e.target.id === 'sn-buscar' || (e.target.closest && e.target.closest('.modal, .swal2-container, .cab-emp-panel, .offcanvas'))) return;
+    closeMenu();
+});
+
 if (sidenav2) {
     sidenav2.addEventListener("click", toggleSidenavMaximo);
 }

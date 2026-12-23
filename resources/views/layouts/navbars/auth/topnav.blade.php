@@ -28,7 +28,7 @@
             {{-- Selector de empresa: cambiar a otra o agregar una (cabecera.js) --}}
             <div class="cab-emp" id="cab-emp" data-actual="{{ $usuarioCab->id_empresa }}" data-dios="{{ (int) $usuarioCab->rol_maximo === 1 ? 1 : 0 }}">
                 <button type="button" class="cab-empresa" id="cab-emp-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cab-emp-panel" title="Cambiar de empresa">
-                    <i class="fas fa-building" aria-hidden="true"></i>
+                    <span class="cab-emp-avatar" id="cab-emp-avatar" aria-hidden="true"><span id="cab-emp-iniciales"></span></span>
                     <span id="nombre-empresa"></span>
                     <i class="fas fa-chevron-down cab-empresa-flecha" aria-hidden="true"></i>
                 </button>

@@ -12,8 +12,8 @@
                 @foreach ($menus_propietario as $menu)
                     <div class="ini-menu ini-fijo">
                         <button type="button" class="ini-abrir" onclick="{{ $menu['abrir'] }}">
-                            <i class="{{ $menu['icon'] }}" aria-hidden="true"></i>
-                            <span>{{ $menu['nombre'] }}<small>{{ $menu['texto'] }}</small></span>
+                            <span class="ini-menu-icono"><i class="{{ $menu['icon'] }}" aria-hidden="true"></i></span>
+                            <span class="ini-menu-texto"><b>{{ $menu['nombre'] }}</b><small>{{ $menu['texto'] }}</small></span>
                         </button>
                     </div>
                 @endforeach

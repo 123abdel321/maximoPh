@@ -32,10 +32,15 @@
         return [['Más usados', propios], ['Sugeridos', sugeridos.slice(0, CUANTOS - propios.length)]];
     }
 
+    // Menús de paquetes que la empresa no tiene: salen en la búsqueda, bloqueados
+    const bloqueados = (window.menusBloqueados || []).filter((m) => !menus.has(m.view))
+        .map((m) => ({ ...m, bloqueado: true, texto: limpiar(m.nombre + ' ' + m.grupo + ' ' + (m.paquete || '')) }));
+
     function buscar(q) {
         const palabras = limpiar(q).split(/\s+/).filter(Boolean);
-        return [...menus.values()].filter((m) => palabras.every((p) => m.texto.includes(p)))
-            .sort((a, b) => limpiar(b.nombre).startsWith(palabras[0]) - limpiar(a.nombre).startsWith(palabras[0])).slice(0, 12);
+        const filtrar = (lista) => lista.filter((m) => palabras.every((p) => m.texto.includes(p)))
+            .sort((a, b) => limpiar(b.nombre).startsWith(palabras[0]) - limpiar(a.nombre).startsWith(palabras[0]));
+        return { propios: filtrar([...menus.values()]).slice(0, 12), bloqueados: filtrar(bloqueados).slice(0, 6), palabras };
     }
 
     function pintar() {
@@ -45,45 +50,89 @@
         const q = campo.value.trim();
         lista.textContent = '';
         if (q) {
-            const encontrados = buscar(q);
-            if (encontrados.length) grupo(lista, 'Resultados', encontrados);
-            else nota(lista, 'No hay menús con ese nombre.');
+            const { propios, bloqueados: otros, palabras } = buscar(q);
+            if (propios.length) grupo(lista, 'Resultados', propios, palabras);
+            if (otros.length) grupo(lista, 'Con otros paquetes', otros, palabras, 'premium');
+            if (!propios.length && !otros.length) vacio(lista, 'fa-magnifying-glass', `No hay menús con «${q}»`, 'Prueba con otra palabra: por ejemplo «factura», «nómina» o «balance».');
             lista.querySelector('.ini-menu')?.classList.add('ini-elegido');
             return;
         }
         const fijos = existentes(favoritos);
-        grupo(lista, 'Favoritos', fijos);
-        if (!fijos.length) nota(lista, 'Toca la estrella de un menú para dejarlo siempre aquí.');
+        if (fijos.length) grupo(lista, 'Favoritos', fijos);
+        else {
+            grupo(lista, 'Favoritos', []);
+            vacio(lista, 'fa-star', 'Fija aquí lo que más usas', 'Toca la estrella de cualquier menú y quedará siempre en este lugar.');
+        }
         accesos().forEach(([titulo, elementos]) => { if (elementos.length) grupo(lista, titulo, elementos); });
     }
 
-    function nota(lista, texto) {
-        const p = document.createElement('p');
-        p.textContent = texto;
+    function vacio(lista, icono, titulo, texto) {
+        const p = document.createElement('div');
+        p.className = 'ini-vacio';
+        p.innerHTML = `<i class="fas ${icono}" aria-hidden="true"></i><span><b></b><small></small></span>`;
+        p.querySelector('b').textContent = titulo;
+        p.querySelector('small').textContent = texto;
         lista.append(p);
     }
 
-    function grupo(lista, titulo, elementos) {
+    function grupo(lista, titulo, elementos, palabras = [], tipo = '') {
         const h = document.createElement('h3');
-        h.textContent = titulo;
-        lista.append(h, ...elementos.map(tarjeta));
+        h.className = tipo ? 'ini-grupo-' + tipo : '';
+        h.innerHTML = (tipo === 'premium' ? '<i class="fas fa-crown" aria-hidden="true"></i> ' : '') + '<span></span>' + (elementos.length ? `<b>${elementos.length}</b>` : '');
+        h.querySelector('span').textContent = titulo;
+        lista.append(h, ...elementos.map((m) => tarjeta(m, palabras)));
     }
 
     const icono = (clase) => Object.assign(document.createElement('i'), { className: clase, ariaHidden: 'true' });
 
-    function tarjeta(m) {
+    /** Resalta lo que se buscó dentro del nombre (sin tildes ni mayúsculas) */
+    function resaltar(nodo, texto, palabras) {
+        const base = limpiar(texto);
+        const marcas = [];
+        palabras.forEach((p) => { let i = base.indexOf(p); if (i >= 0) marcas.push([i, i + p.length]); });
+        marcas.sort((x, y) => x[0] - y[0]);
+        let desde = 0;
+        marcas.forEach(([i, f]) => {
+            if (i < desde) return;
+            nodo.append(texto.slice(desde, i));
+            const m = document.createElement('mark');
+            m.textContent = texto.slice(i, f);
+            nodo.append(m);
+            desde = f;
+        });
+        nodo.append(texto.slice(desde));
+    }
+
+    function tarjeta(m, palabras = []) {
         const caja = document.createElement('div');
-        caja.className = 'ini-menu';
+        caja.className = 'ini-menu' + (m.bloqueado ? ' ini-bloqueado' : '');
 
         const abre = document.createElement('button');
         abre.type = 'button';
         abre.className = 'ini-abrir';
-        abre.dataset.view = m.view;
+        if (!m.bloqueado) abre.dataset.view = m.view; // tab-manager adelanta la vista al detenerse aquí
+        const ico = document.createElement('span');
+        ico.className = 'ini-menu-icono';
+        ico.append(icono(m.icon || 'fas fa-circle'));
         const texto = document.createElement('span');
-        const grupoMenu = document.createElement('small');
-        grupoMenu.textContent = m.grupo;
-        texto.append(m.nombre, grupoMenu);
-        abre.append(icono(m.icon), texto);
+        texto.className = 'ini-menu-texto';
+        const nombre = document.createElement('b');
+        resaltar(nombre, m.nombre, palabras);
+        const sub = document.createElement('small');
+        sub.textContent = m.bloqueado ? (m.paquete ? 'Paquete ' + m.paquete : m.grupo) : m.grupo;
+        texto.append(nombre, sub);
+        abre.append(ico, texto);
+
+        if (m.bloqueado) {
+            abre.setAttribute('aria-label', `${m.nombre}: requiere el paquete ${m.paquete || ''}. Ver cómo activarlo`);
+            const sello = document.createElement('span');
+            sello.className = 'ini-premium';
+            sello.append(icono('fas fa-lock'), 'Premium');
+            abre.append(sello);
+            abre.onclick = () => mostrarPremium(m);
+            caja.append(abre);
+            return caja;
+        }
         abre.onclick = () => abrir(m);
 
         const es = favoritos.includes(m.view);
@@ -99,6 +148,45 @@
 
         caja.append(abre, estrella);
         return caja;
+    }
+
+    /* Ventana para activar un menú bloqueado: qué paquete lo trae, cuánto cuesta y qué más incluye */
+    function mostrarPremium(m) {
+        document.querySelector('.ini-pm-fondo')?.remove();
+        const pesos = (n) => '$ ' + new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(n);
+        const otros = bloqueados.filter((x) => x.paquete === m.paquete && x.view !== m.view).map((x) => x.nombre);
+        const esc = (t) => $('<i>').text(t ?? '').html();
+        const fondo = document.createElement('div');
+        fondo.className = 'ini-pm-fondo';
+        fondo.innerHTML = `
+            <div class="ini-pm" role="dialog" aria-modal="true" aria-labelledby="ini-pm-titulo">
+                <button type="button" class="ini-pm-cerrar" aria-label="Cerrar"><i class="fas fa-times" aria-hidden="true"></i></button>
+                <div class="ini-pm-brillo" aria-hidden="true"></div>
+                <span class="ini-pm-icono"><i class="${esc(m.icon || 'fas fa-crown')}" aria-hidden="true"></i><i class="fas fa-lock ini-pm-candado" aria-hidden="true"></i></span>
+                <span class="ini-pm-sello"><i class="fas fa-crown" aria-hidden="true"></i> ${m.paquete ? 'Paquete ' + esc(m.paquete) : 'Premium'}</span>
+                <h3 id="ini-pm-titulo">Desbloquea ${esc(m.nombre)}</h3>
+                <p>${esc(m.nombre)} es parte de ${m.paquete ? 'el paquete <b>' + esc(m.paquete) + '</b>' : 'un paquete que tu empresa aún no tiene'}. Actívalo y queda listo en tu menú de una vez.</p>
+                ${otros.length ? `<div class="ini-pm-incluye"><small>También incluye</small><ul>${otros.slice(0, 5).map((o) => `<li><i class="fas fa-check" aria-hidden="true"></i>${esc(o)}</li>`).join('')}${otros.length > 5 ? `<li class="mas">y ${otros.length - 5} más</li>` : ''}</ul></div>` : ''}
+                ${m.precio > 0 ? `<div class="ini-pm-precio"><b>${pesos(m.precio)}</b><span>al mes</span></div>` : ''}
+                <div class="ini-pm-acciones">
+                    ${window.puedeActivarModulos
+                        ? `<button type="button" class="ini-pm-btn principal" data-pm-activar><i class="fas fa-bolt" aria-hidden="true"></i> Activar ${esc(m.paquete || 'paquete')}</button>`
+                        : '<p class="ini-pm-nota"><i class="fas fa-user-shield" aria-hidden="true"></i> Pídele a quien administra tu empresa que lo active.</p>'}
+                    <a class="ini-pm-btn" target="_blank" rel="noopener" href="https://wa.me/573332475846?text=${encodeURIComponent(`Hola, quiero activar ${m.paquete ? 'el paquete ' + m.paquete : m.nombre} en Portafolio ERP`)}"><i class="fab fa-whatsapp" aria-hidden="true"></i> Hablar con un asesor</a>
+                </div>
+            </div>`;
+        document.body.append(fondo);
+        requestAnimationFrame(() => fondo.classList.add('visible'));
+        const volver = document.activeElement;
+        const cerrar = () => { fondo.classList.remove('visible'); setTimeout(() => fondo.remove(), 180); document.removeEventListener('keydown', teclas, true); volver?.focus?.(); };
+        const teclas = (e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar(); } };
+        document.addEventListener('keydown', teclas, true);
+        fondo.addEventListener('click', (e) => { if (e.target === fondo || e.target.closest('.ini-pm-cerrar')) cerrar(); });
+        fondo.querySelector('[data-pm-activar]')?.addEventListener('click', () => {
+            cerrar();
+            abrirVistaDesdeBanner('suscripcion', 'Suscripción', 'fas fa-crown');
+        });
+        (fondo.querySelector('[data-pm-activar]') || fondo.querySelector('.ini-pm-btn'))?.focus();
     }
 
     /** Se ve de inmediato y se guarda en la cuenta; si no se pudo guardar, se devuelve. */

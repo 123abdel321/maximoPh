@@ -85,6 +85,7 @@ class HomeController extends Controller
         }
 
         $data = [
+            'empresa' => $empresa,
             'menus' => $menus->groupBy('id_padre'),
             'rol_usuario' => $usuarioEmpresa?->id_rol,
             'is_owner' => Empresa::where('id_usuario_owner', $request->user()->id)->count(),

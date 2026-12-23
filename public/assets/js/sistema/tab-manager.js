@@ -341,7 +341,7 @@ function openNewItem(id, nombre, icon, open = true) {
         generateView(id, nombre, icon);
     }
     seleccionarView(id, nombre);
-    if (open) document.getElementById('sidenav-main-2').click();
+    if (open && typeof closeMenu === 'function') closeMenu();
 }
 
 // ============================================================

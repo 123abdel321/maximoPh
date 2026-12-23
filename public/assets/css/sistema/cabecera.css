@@ -147,11 +147,6 @@
 #sidenav-main .nav-padre:focus-visible, #sidenav-main .button-side-nav:focus-visible { outline: 2px solid var(--cab-cian); outline-offset: -2px; }
 
 
-/* Tira para abrir el menú */
-#sidenav-main-2.sn-tira { z-index: 99 !important; width: 12px !important; max-width: 12px !important; padding: 0 !important; overflow: hidden; border: 1px solid var(--cab-borde) !important; border-left: 0 !important; border-radius: 0 8px 8px 0 !important; background: var(--cab-fondo) !important; cursor: pointer; transition: background .15s; }
-#sidenav-main-2.sn-tira:hover { background: var(--cab-azul) !important; }
-.sn-tira-flecha { position: fixed; top: 50%; left: 2px; margin: 0; color: var(--cab-gris); font-size: 9px; transform: translateY(-50%); }
-#sidenav-main-2.sn-tira:hover .sn-tira-flecha { color: #fff; }
 
 /* ---------- Selector de empresa ---------- */
 .cab-emp { position: relative; }
@@ -383,3 +378,166 @@ body.mp-abierto { overflow: hidden; }
     /* En celular la de Inicio queda solo con el ícono */
     #footer-navigation #tab-dashboard .tab-nombre { display: none; }
 }
+
+/* Menú lateral en columna: la franja de suscripción queda siempre al pie */
+#sidenav-main.sn { display: flex !important; flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; justify-content: flex-start !important; }
+#sidenav-main.sn > * { flex: none; }
+#sidenav-main.sn > .ini-menu-sus { margin-top: auto; }
+
+/* Avatar de la empresa dentro del selector del encabezado (antes el logo iba en el menú lateral) */
+button.cab-empresa { padding-left: 4px; }
+.cab-emp-avatar { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #1d4ed8, #0ea5e9); color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; box-shadow: 0 0 0 2px rgba(255, 255, 255, .12); }
+.cab-emp-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 3px; background: #fff; object-fit: contain; }
+.cab-emp-avatar.con-logo { background: #fff; }
+.cab-emp-avatar.con-logo #cab-emp-iniciales { visibility: hidden; }
+@media (max-width: 767.98px) {
+    .cab-emp .cab-empresa { padding-left: 0; }
+    .cab-emp .cab-emp-avatar { width: 28px; height: 28px; }
+}
+
+/* Menú lateral sin logo: arriba solo queda el botón de cerrar (en celular) */
+#sidenav-main .sn-cabeza { justify-content: flex-end; min-height: 0; padding: 12px 12px 0; }
+#sidenav-main .sn-cabeza .sn-cerrar { position: static; }
+#sidenav-main .sn-cabeza:has(.sn-cerrar.d-none) { padding: 12px 0 0; }@media (max-width: 767px) {
+    /* La regla de arriba oculta los textos del selector; el avatar sí se ve */
+    .cab-emp .cab-empresa .cab-emp-avatar, .cab-emp .cab-empresa .cab-emp-avatar span { display: grid; }
+}
+
+/* ============================================================
+   MENÚ LATERAL v2: buscador, módulos compactos, filas densas
+   ============================================================ */
+#sidenav-main.sn { font-size: 13px; }
+
+/* Cabeza: buscador + cerrar */
+#sidenav-main .sn-cabeza, #sidenav-main .sn-cabeza:has(.sn-cerrar.d-none) { display: flex; align-items: center; gap: 8px; padding: 14px 12px 10px; }
+.sn-buscar { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; margin: 0; }
+.sn-buscar > i { position: absolute; left: 11px; color: var(--cab-gris-2); font-size: 12px; pointer-events: none; }
+#sn-buscar { width: 100%; height: 36px; margin: 0; padding: 0 12px 0 32px; border: 1px solid var(--cab-borde); border-radius: 10px; background: rgba(255, 255, 255, .05); color: #fff; font-size: 13px; outline: 0; transition: border-color .15s, background .15s, box-shadow .15s; }
+#sn-buscar::placeholder { color: var(--cab-gris-2); }
+#sn-buscar::-webkit-search-cancel-button { display: none; }
+#sn-buscar:focus { border-color: rgba(12, 224, 255, .5); background: rgba(255, 255, 255, .08); box-shadow: 0 0 0 3px rgba(12, 224, 255, .12); }
+.sn-buscar:focus-within > i { color: var(--cab-cian); }
+.sn-atajo { position: absolute; right: 7px; padding: 2px 6px; border: 1px solid var(--cab-borde); border-radius: 6px; background: rgba(255, 255, 255, .06); color: var(--cab-gris); font-family: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.4; box-shadow: none; pointer-events: none; }
+#sn-buscar:focus + .sn-atajo, #sn-buscar:not(:placeholder-shown) + .sn-atajo { opacity: 0; }
+#sidenav-main .sn-cabeza .sn-cerrar { flex: none; position: static; width: 36px; height: 36px; border: 1px solid var(--cab-borde); border-radius: 10px; }
+
+/* Módulos: control segmentado compacto */
+#sidenav-main .sn-modulos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 0 12px 6px; padding: 3px; border-radius: 11px; background: rgba(255, 255, 255, .035); }
+#sidenav-main .sn-modulo { flex-direction: row; justify-content: center; gap: 6px; height: 32px; padding: 0 4px; border-radius: 8px; font-size: 11.5px !important; font-weight: 600; letter-spacing: -.01em; }
+#sidenav-main .sn-modulo i { font-size: 11.5px; }
+#sidenav-main .sn-modulo.activo { background: rgba(255, 255, 255, .1); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 2px 8px rgba(0, 0, 0, .3); }
+#sidenav-main .sn-modulo.activo i { color: var(--cab-cian); }
+@media (max-width: 360px) { #sidenav-main .sn-modulo i { display: none; } }
+
+/* Título de la sección: el módulo activo */
+.sn-titulo { margin: 12px 22px 4px; color: var(--cab-gris-2); font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+#sidenav-collapse-main.buscando ~ .sn-titulo, .sn-titulo:has(~ #sidenav-collapse-main.buscando) { color: var(--cab-cian); }
+.sn-sin-resultados { margin: 10px 14px; padding: 14px 12px; border: 1px dashed var(--cab-borde); border-radius: 10px; color: var(--cab-gris); font-size: 12.5px; text-align: center; }
+.sn-sin-resultados span { color: #fff; font-weight: 600; }
+
+/* Filas: más densas y alineadas */
+#sidenav-main .sn-lista { padding: 0 8px 14px !important; }
+#sidenav-main .sn-lista li.nav-item { margin: 0 !important; padding: 0 !important; width: 100%; }
+#sidenav-main .sn-lista .sn-oculto { display: none !important; }
+
+#sidenav-main .nav-link.nav-padre { gap: 10px; min-height: 38px; margin: 1px 0 !important; padding: 5px 10px 5px 6px !important; border-radius: 9px; font-size: 13.5px !important; font-weight: 600; line-height: 1.25; color: #d5dcea !important; }
+#sidenav-main .sn-icono { width: 28px; height: 28px; border-radius: 8px; background: rgba(255, 255, 255, .05); color: var(--cab-gris); font-size: 12.5px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+#sidenav-main .nav-padre:hover .sn-icono { color: #fff; }
+/* Sección abierta: icono encendido */
+#sidenav-main .nav-padre:not(.collapsed) { color: #fff !important; }
+#sidenav-main .nav-padre:not(.collapsed) .sn-icono { background: linear-gradient(135deg, rgba(29, 78, 216, .55), rgba(12, 224, 255, .3)); color: #fff; box-shadow: inset 0 0 0 1px rgba(12, 224, 255, .35); }
+#sidenav-main .sn-flecha { font-size: 9px; }
+
+/* Submenús: guía fina bajo el icono, filas de 32px */
+#sidenav-main .sn-hijos { margin: 2px 0 6px 19px !important; padding-left: 9px !important; border-left: 1px solid rgba(255, 255, 255, .08); }
+#sidenav-main .nav-link.button-side-nav { gap: 9px; min-height: 32px; margin: 1px 0 !important; padding: 4px 9px !important; border-radius: 8px; font-size: 13px !important; font-weight: 500; line-height: 1.25; color: #a3adc2 !important; cursor: pointer; }
+#sidenav-main .button-side-nav i { width: 14px; font-size: 11.5px; color: #66728a; }
+#sidenav-main .nav-link.button-side-nav:hover { background: rgba(255, 255, 255, .06); color: #fff !important; }
+#sidenav-main .nav-link.button-side-nav.active { background: linear-gradient(90deg, rgba(29, 78, 216, .45), rgba(29, 78, 216, .15)) !important; box-shadow: inset 0 0 0 1px rgba(80, 130, 255, .25); }
+#sidenav-main .nav-link.button-side-nav.active::before { left: -10px; top: 7px; bottom: 7px; width: 2px; box-shadow: 0 0 8px var(--cab-cian); }
+#sidenav-main .button-side-nav:focus-visible { outline: 2px solid var(--cab-cian); outline-offset: -2px; }
+/* Resultado de búsqueda: resalta */
+#sidenav-collapse-main.buscando .sn-coincide .button-side-nav { color: #fff !important; }
+#sidenav-collapse-main.buscando .sn-coincide .button-side-nav i { color: var(--cab-cian); }
+#sidenav-collapse-main.buscando .sn-coincide:first-child .button-side-nav { background: rgba(255, 255, 255, .05); }
+
+/* Suscripción: más compacta y sin cortar el texto */
+#sidenav-main .ini-menu-sus { gap: 9px; margin: 6px 10px 10px; padding: 8px 8px 8px 12px; }
+#sidenav-main .ims-texto small { margin: 0 0 1px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ims); }
+#sidenav-main .ims-texto b { font-size: 12.5px; font-weight: 600; color: #fff; }
+#sidenav-main .ims-accion { height: 28px; padding: 0 12px; border-radius: 8px; font-size: 12px; }
+
+/* ============================================================
+   MENÚ: fondo al abrirlo (reemplaza la tira lateral) y módulos que se expanden
+   ============================================================ */
+#sidenav-main-2.sn-fondo { position: fixed; inset: 0; z-index: 98; display: block; background: rgba(4, 9, 20, .5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility 0s .2s; }
+body.g-sidenav-pinned #sidenav-main-2.sn-fondo { opacity: 1; visibility: visible; pointer-events: auto; cursor: pointer; transition: opacity .2s; }
+#sidenav-main.sn { z-index: 99 !important; }
+/* El menú entra deslizándose */
+#sidenav-main.sn.side-nav-maximo-open { animation: sn-entrar .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes sn-entrar { from { transform: translateX(-16px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #sidenav-main.sn.side-nav-maximo-open { animation: none; } #sidenav-main-2.sn-fondo { transition: none; } }
+
+/* Módulos: el activo muestra el nombre completo; los otros, solo el ícono */
+#sidenav-main .sn-modulos { display: flex; }
+#sidenav-main .sn-modulo { flex: 0 0 44px; min-width: 0; transition: flex-basis .2s, background .15s, color .15s; }
+#sidenav-main .sn-modulo i { font-size: 13px; }
+#sidenav-main .sn-modulo:not(.activo) span { display: none; }
+#sidenav-main .sn-modulo.activo { flex: 1 1 auto; font-size: 12.5px !important; }
+#sidenav-main .sn-modulo.activo span { display: inline; overflow: visible; }
+@media (max-width: 360px) { #sidenav-main .sn-modulo i { display: inline; } }
+/* ---------- Buscador: sugeridos de otros módulos ---------- */
+.sn-sugeridos { margin: 0 8px 12px; padding-top: 4px; border-top: 1px dashed rgba(255, 255, 255, .1); }
+.sn-sugeridos .sn-titulo { margin: 8px 14px 6px; color: #8fb4ff; }
+.sn-sug-lista { display: flex; flex-direction: column; gap: 2px; }
+.sn-sugerido { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin: 0; padding: 5px 8px 5px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #d5dcea; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.sn-sugerido > i { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: rgba(143, 180, 255, .1); color: #8fb4ff; font-size: 11.5px; }
+.sn-sug-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.sn-sug-texto b { overflow: hidden; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.sn-sug-texto small { overflow: hidden; color: #7d89a6; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.sn-sug-ir { flex: none; color: #66728a; font-size: 10px; opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .15s; }
+.sn-sugerido:hover, .sn-sugerido:focus-visible { border-color: rgba(143, 180, 255, .25); background: rgba(143, 180, 255, .08); outline: 0; }
+.sn-sugerido:hover .sn-sug-ir, .sn-sugerido:focus-visible .sn-sug-ir { opacity: 1; transform: none; color: #fff; }
+/* Sin resultados aquí pero sí en otros módulos: el aviso es más discreto */
+.sn-sin-resultados.con-sugeridos { margin-bottom: 4px; padding: 8px 10px; border-style: solid; border-color: transparent; background: rgba(255, 255, 255, .03); font-size: 12px; }
+
+/* ---------- Barrita en el borde izquierdo para abrir el menú ---------- */
+.sn-borde { position: fixed; top: 0; bottom: 0; left: 0; z-index: 97; width: 14px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; --y: 50vh; }
+.sn-borde::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; background: linear-gradient(180deg, transparent, rgba(12, 224, 255, .6) calc(var(--y) - 80px), rgba(12, 224, 255, .9) var(--y), rgba(12, 224, 255, .6) calc(var(--y) + 80px), transparent); opacity: 0; transition: opacity .2s; }
+.sn-borde-pestana { position: absolute; left: 0; top: var(--y); display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px 0 9px; border: 1px solid rgba(12, 224, 255, .35); border-left: 0; border-radius: 0 10px 10px 0; background: #0b1220; color: #fff; font-size: 12px; white-space: nowrap; box-shadow: 4px 6px 18px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .04); transform: translate(-100%, -50%); transition: transform .18s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.sn-borde-pestana i { color: #0ce0ff; font-size: 10px; }
+.sn-borde-pestana b { font-weight: 600; }
+.sn-borde:hover::before { opacity: 1; }
+.sn-borde:hover .sn-borde-pestana { transform: translate(0, -50%); }
+.sn-borde:hover .sn-borde-pestana i { animation: sn-borde-flecha 1s ease-in-out infinite; }
+@keyframes sn-borde-flecha { 50% { transform: translateX(3px); } }
+body.g-sidenav-pinned .sn-borde { display: none; }
+@media (hover: none) { .sn-borde { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sn-borde-pestana { transition: none; } .sn-borde:hover .sn-borde-pestana i { animation: none; } }
+
+/* ---------- Menú: empresa actual arriba (estilo espacio de trabajo) ---------- */
+.sn-empresa { display: flex; align-items: center; gap: 8px; padding: 14px 12px 0; }
+.sn-empresa-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; margin: 0; padding: 8px 10px 8px 8px; border: 1px solid var(--cab-borde); border-radius: 12px; background: linear-gradient(135deg, rgba(29, 78, 216, .18), rgba(12, 224, 255, .04) 70%); color: #fff; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.sn-empresa-btn:hover { border-color: rgba(12, 224, 255, .35); background: linear-gradient(135deg, rgba(29, 78, 216, .28), rgba(12, 224, 255, .08) 70%); }
+.sn-empresa-btn:focus-visible { outline: 2px solid var(--cab-cian); outline-offset: 2px; }
+.sn-empresa-logo { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; background: linear-gradient(135deg, #1d4ed8, #0ea5e9); color: #fff; font-size: 14px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 6px 16px rgba(0, 0, 0, .35); }
+.sn-empresa-logo img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 4px; background: #fff; object-fit: contain; }
+.sn-empresa-logo.con-logo > span { visibility: hidden; }
+.sn-empresa-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.2; }
+.sn-empresa-texto b { overflow: hidden; font-size: 13.5px; font-weight: 700; letter-spacing: -.005em; white-space: nowrap; text-overflow: ellipsis; }
+.sn-empresa-texto small { display: flex; align-items: center; gap: 6px; overflow: hidden; color: var(--cab-gris); font-size: 11.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.sn-empresa-punto { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 2px rgba(74, 222, 128, .18); }
+.sn-empresa-cambiar { flex: none; color: var(--cab-gris-2); font-size: 11px; transition: color .15s, transform .2s; }
+.sn-empresa-btn:hover .sn-empresa-cambiar { color: var(--cab-cian); transform: rotate(180deg); }
+.sn-empresa .sn-cerrar { flex: none; position: static; width: 36px; height: 56px; border: 1px solid var(--cab-borde); border-radius: 12px; }
+/* El buscador queda debajo, más pegado */
+#sidenav-main .sn-cabeza, #sidenav-main .sn-cabeza:has(.sn-cerrar.d-none) { padding: 10px 12px 10px; }
+
+/* ---------- Franja de suscripción: dos zonas (abrir Inicio | pagar) ---------- */
+#sidenav-main .ini-menu-sus { padding: 0 8px 0 0; cursor: default; }
+.ims-abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; margin: 0; padding: 8px 4px 8px 12px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.ims-abrir:focus-visible { outline: 2px solid #0ce0ff; outline-offset: -2px; border-radius: 10px; }
+#sidenav-main .ims-accion { text-decoration: none; cursor: pointer; }
+#sidenav-main .ims-accion:hover { color: var(--ims-tinta); filter: brightness(1.12); }
+#sidenav-main .ims-accion:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ini-menu-sus:hover .ims-ir { color: #fff; transform: translateX(2px); }
