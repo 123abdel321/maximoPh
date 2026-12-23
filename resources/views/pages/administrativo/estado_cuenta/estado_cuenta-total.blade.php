@@ -6,6 +6,7 @@
             <div class="ec-arriba">
                 <span class="ec-eyebrow">Estado de cuenta</span>
                 <span class="ec-estado" id="ec_estado">Consultando…</span>
+                <span class="ec-viendo" id="ec_viendo" style="display: none;"><i class="fas fa-eye" aria-hidden="true"></i> Viendo a <b></b></span>
             </div>
             <p class="ec-saldo-label">Total a pagar</p>
             <div class="ec-saldo-cifra cifra"><span class="ec-signo">$</span><span id="total_estado_cuenta">0</span></div>

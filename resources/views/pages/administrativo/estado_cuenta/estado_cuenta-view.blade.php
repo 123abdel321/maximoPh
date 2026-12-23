@@ -2,6 +2,24 @@
 
 <div class="ec">
 
+    {{-- Dioses y administración: consultar el estado de cuenta de cualquier propietario --}}
+    @if ($puede_ver_otros)
+        <div class="ec-consulta">
+            <span class="ec-consulta-ico" aria-hidden="true"><i class="fas fa-user-shield"></i></span>
+            <div class="ec-consulta-texto">
+                <b>Consultar otro propietario</b>
+                <small>Solo lectura: verás su saldo, pagos y cuentas de cobro.</small>
+            </div>
+            <div class="ec-consulta-campo">
+                <label for="ec_nit_consulta" class="visually-hidden">Propietario</label>
+                <select id="ec_nit_consulta" style="width: 100%;"></select>
+            </div>
+            <button type="button" class="ec-btn" id="ec_ver_mio" style="display: none;">
+                <i class="fas fa-user" aria-hidden="true"></i> Ver el mío
+            </button>
+        </div>
+    @endif
+
     {{-- Lo que debe, el descuento por pronto pago y los botones para pagar --}}
     @include('pages.administrativo.estado_cuenta.estado_cuenta-total')
 
@@ -77,6 +95,7 @@
         var $pasarela_pagos = @json($pasarela_pagos);
         var $idCuentaIngreso = @json($id_cuenta_ingreso);
         var $idFormaPagoComprobante = @json($id_forma_pago_comprobante);
+        var $puedeVerOtrosEstadoCuenta = @json($puede_ver_otros);
 
         var $numeroDocumentoEstadoCuenta = @json($numero_documento);
     </script>

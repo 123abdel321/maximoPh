@@ -48,6 +48,7 @@ function estadocuentaInit() {
             type: "GET",
             headers: headers,
             url: base_url + 'estadocuenta',
+            data: function (d) { ecConsulta(d); }
         },
         columns: [
             {"data":'concepto', render: function (valor) { return ecConcepto(valor); }},
@@ -90,6 +91,7 @@ function estadocuentaInit() {
                 d.fecha_desde = $('#fecha_desde_estado_cuenta_pagos').val();
                 d.fecha_hasta = $('#fecha_hasta_estado_cuenta_pagos').val();
                 d.estado = $('#estado_estado_cuenta_pagos').val();
+                ecConsulta(d);
             }
         },
         columns: [
@@ -217,6 +219,15 @@ function estadocuentaInit() {
     $('#fecha_hasta_estado_cuenta_facturas').val(dateNow.getFullYear()+'-'+("0" + (dateNow.getMonth() + 1)).slice(-2)+'-'+("0" + (dateNow.getDate())).slice(-2));
 
     $('.water').hide();
+    ecIniciarConsulta();
+
+    // Un administrador sin tercero propio no tiene estado de cuenta: espera a que elija uno
+    if ($puedeVerOtrosEstadoCuenta && !$idNitEstadoCuenta) {
+        $('#ec_estado').text('Elige un propietario');
+        $('#ec_nit_consulta').select2('open');
+        return;
+    }
+
     showViewEstadoCuenta(1);
     getTotalesEstadoCuenta();
 
@@ -566,6 +577,7 @@ $(document).on('change', '#fecha_hasta_estado_cuenta_facturas', function () {
 });
 
 function showViewEstadoCuenta(tipo) {
+    ecPestana = tipo;
     var pestanas = { 1: '#button_estado_cuenta', 2: '#button_historico_pagos', 3: '#button_historico_cxc' };
     $('.ec-tab').removeClass('activo').attr('aria-selected', 'false');
     $(pestanas[tipo]).addClass('activo').attr('aria-selected', 'true');
@@ -628,6 +640,7 @@ function getTotalesEstadoCuenta(showButtonPay = true)  {
         method: 'GET',
         headers: headers,
         dataType: 'json',
+        data: ecConsulta({}),
     }).done((res) => {
         if (res.success) {
             totalCuentasPagar = res.data.total_cuentas_pagar - (res.data.total_descuento || 0);
@@ -919,10 +932,10 @@ function cargarCuentasCobro() {
         method: 'GET',
         headers: headers,
         dataType: 'json',
-        data: {
+        data: ecConsulta({
             fecha_desde: $('#fecha_desde_estado_cuenta_facturas').val(),
             fecha_hasta: $('#fecha_hasta_estado_cuenta_facturas').val(),
-        },
+        }),
     }).done(function (res) {
         var cuentas = ecAgruparCuentas((res && res.data) || []);
         $lista.attr('aria-busy', 'false');
@@ -954,4 +967,71 @@ $(document).on('click', '.ec-cxc-cabeza', function (e) {
 
 $(document).on('click', '.ec-cxc-pdf', function () {
     window.open('/facturacion-show-pdf?id_nit=' + encodeURIComponent($(this).data('nit')) + '&periodo=' + encodeURIComponent($(this).data('periodo')), '_blank');
+});
+
+/* ============================================================
+   CONSULTAR A OTRO PROPIETARIO (dioses y administración)
+   El servidor solo atiende id_nit_consulta si el usuario tiene permiso (EstadoCuentaController::nitConsultado).
+   Mientras se ve a otro, la vista queda en solo lectura: nada de pagar, adjuntar, editar ni eliminar a su nombre.
+   ============================================================ */
+var ecNitConsulta = null;
+var ecPestana = 1;
+
+function ecConsulta(datos) {
+    if (ecNitConsulta) datos.id_nit_consulta = ecNitConsulta;
+    return datos;
+}
+
+function ecIniciarConsulta() {
+    var $combo = $('#ec_nit_consulta');
+    if (!$combo.length || typeof $puedeVerOtrosEstadoCuenta === 'undefined' || !$puedeVerOtrosEstadoCuenta) return;
+
+    $combo.select2({
+        theme: 'bootstrap-5',
+        delay: 250,
+        placeholder: 'Buscar por nombre, documento o inmueble…',
+        allowClear: true,
+        minimumInputLength: 1,
+        language: {
+            noResults: function () { return 'No hay resultados'; },
+            searching: function () { return 'Buscando…'; },
+            inputTooShort: function () { return 'Escribe para buscar'; }
+        },
+        ajax: {
+            url: base_url_erp + 'nit/combo-nit',
+            headers: headersERP,
+            dataType: 'json',
+            data: function (params) { return { search: params.term }; },
+            processResults: function (data) { return { results: data.data }; }
+        }
+    });
+
+    $combo.on('change', function () {
+        var dato = $combo.select2('data')[0];
+        ecVerPropietario($combo.val() || null, dato ? dato.text : '');
+    });
+}
+
+function ecVerPropietario(idNit, nombre) {
+    // Elegir el propio es lo mismo que volver a "el mío"
+    ecNitConsulta = idNit && String(idNit) !== String($idNitEstadoCuenta) ? idNit : null;
+
+    var ajeno = !!ecNitConsulta;
+    $('.ec').toggleClass('ec-ajeno', ajeno);
+    $('#ec_viendo').toggle(ajeno).find('b').text(nombre);
+    $('#ec_ver_mio').toggle(ajeno && !!$idNitEstadoCuenta);
+
+    // Sin propio y sin elegido: no hay nada que consultar
+    if (!ajeno && !$idNitEstadoCuenta) {
+        $('#ec_estado').removeClass('al-dia pendiente').text('Elige un propietario');
+        return;
+    }
+
+    getTotalesEstadoCuenta();
+    estado_cuenta_table.ajax.reload();
+    showViewEstadoCuenta(ecPestana);
+}
+
+$(document).on('click', '#ec_ver_mio', function () {
+    $('#ec_nit_consulta').val(null).trigger('change');
 });

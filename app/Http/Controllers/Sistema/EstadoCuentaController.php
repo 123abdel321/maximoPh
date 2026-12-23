@@ -112,7 +112,8 @@ class EstadoCuentaController extends Controller
             'id_comprobante' => $id_comprobante,
             'id_cuenta_ingreso' => $id_cuenta_ingreso,
             'id_forma_pago_comprobante' => $id_forma_pago_comprobante,
-            'usuario_empresa' => UsuarioEmpresa::where('id_empresa', $request->user()['id_empresa'])
+            'puede_ver_otros' => $this->puedeVerOtros($request),
+            'usuario_empresa' =>UsuarioEmpresa::where('id_empresa', $request->user()['id_empresa'])
                 ->where('id_usuario', $request->user()['id'])
                 ->first()
         ];
@@ -124,19 +125,7 @@ class EstadoCuentaController extends Controller
     {
         try {
 
-            $nit = null;
-
-            $usuario_empresa = UsuarioEmpresa::where('id_empresa', $request->user()['id_empresa'])
-                ->where('id_usuario', $request->user()['id'])
-                ->first();
-
-            if ($usuario_empresa && $usuario_empresa->id_nit) {
-                $nit = Nits::where('id', $usuario_empresa->id_nit)->first();
-            }
-
-            if (!$nit) {
-                $nit = Nits::where('email', request()->user()->email)->first();
-            }
+            $nit = $this->nitConsultado($request);
 
             if (!$nit) {
                 return response()->json([
@@ -252,19 +241,7 @@ class EstadoCuentaController extends Controller
             $this->redondeoProntoPago = Entorno::where('nombre', 'redondeo_pronto_pago')->first();
             $this->redondeoProntoPago = $this->redondeoProntoPago ? floatval($this->redondeoProntoPago->valor) : 0;
     
-            $nit = null;
-
-            $usuario_empresa = UsuarioEmpresa::where('id_empresa', $request->user()['id_empresa'])
-                ->where('id_usuario', $request->user()['id'])
-                ->first();
-
-            if ($usuario_empresa && $usuario_empresa->id_nit) {
-                $nit = Nits::where('id', $usuario_empresa->id_nit)->first();
-            }
-
-            if (!$nit) {
-                $nit = Nits::where('email', request()->user()->email)->first();
-            }
+            $nit = $this->nitConsultado($request);
             
             if (!$nit) {
                 return response()->json([
@@ -332,19 +309,7 @@ class EstadoCuentaController extends Controller
     {
         try {
 
-            $nit = null;
-
-            $usuario_empresa = UsuarioEmpresa::where('id_empresa', $request->user()['id_empresa'])
-                ->where('id_usuario', $request->user()['id'])
-                ->first();
-
-            if ($usuario_empresa && $usuario_empresa->id_nit) {
-                $nit = Nits::where('id', $usuario_empresa->id_nit)->first();
-            }
-
-            if (!$nit) {
-                $nit = Nits::where('email', request()->user()->email)->first();
-            }
+            $nit = $this->nitConsultado($request);
     
             if (!$nit) {
                 return response()->json([
@@ -405,19 +370,7 @@ class EstadoCuentaController extends Controller
     {
         try {
 
-            $nit = null;
-
-            $usuario_empresa = UsuarioEmpresa::where('id_empresa', $request->user()['id_empresa'])
-                ->where('id_usuario', $request->user()['id'])
-                ->first();
-
-            if ($usuario_empresa && $usuario_empresa->id_nit) {
-                $nit = Nits::where('id', $usuario_empresa->id_nit)->first();
-            }
-
-            if (!$nit) {
-                $nit = Nits::where('email', request()->user()->email)->first();
-            }
+            $nit = $this->nitConsultado($request);
 
             if (!$nit) {
                 return response()->json([
@@ -610,6 +563,28 @@ class EstadoCuentaController extends Controller
                 "message"=>$e->getMessage()
             ], 422);
         }
+    }
+
+    /**
+     * Los dioses y quien administra la facturación pueden consultar el estado de cuenta de cualquier tercero.
+     * Es la misma regla que usa FacturacionController para descargar la cuenta de cobro de otro.
+     */
+    private function puedeVerOtros(Request $request): bool
+    {
+        $usuario = $request->user();
+
+        return (int) $usuario->rol_maximo === 1
+            || $usuario->canAny(['facturaciones read', 'facturacion read']);
+    }
+
+    /** El tercero que se consulta: el elegido en el buscador si tiene permiso, si no el propio. */
+    private function nitConsultado(Request $request): ?Nits
+    {
+        if ($request->filled('id_nit_consulta') && $this->puedeVerOtros($request)) {
+            return Nits::find($request->get('id_nit_consulta'));
+        }
+
+        return $this->nitPropio($request->user());
     }
 
     private function getFacturaMes($id_nit, $inicioMes, $fechaManual)
