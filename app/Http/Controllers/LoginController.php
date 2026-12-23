@@ -387,6 +387,41 @@ class LoginController extends Controller
     	], 200);
     }
 
+    /**
+     * Empresas a las que puede entrar el usuario, para el selector del encabezado.
+     * Los dioses, todas; los demás, donde tienen permisos (lo que exige selectEmpresa).
+     */
+    public function misEmpresas (Request $request)
+    {
+        $usuario = $request->user();
+        $porPagina = min(max((int) $request->get('length', 20), 1), 50);
+        $buscar = trim((string) $request->get('search', ''));
+
+        $base = Empresa::query()
+            ->where('estado', '!=', 4) // retiradas
+            ->when($usuario->rol_maximo != 1, fn ($q) => $q->whereIn('id', UsuarioPermisos::where('id_user', $usuario->id)->pluck('id_empresa')));
+
+        $total = (clone $base)->count();
+
+        $empresas = $base
+            ->when($buscar !== '', function ($q) use ($buscar) {
+                $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $buscar) . '%';
+                $q->where(fn ($w) => $w->where('razon_social', 'like', $like)->orWhere('nombre', 'like', $like)->orWhere('nit', 'like', $like));
+            });
+
+        $coinciden = (clone $empresas)->count();
+
+        return response()->json([
+            'success' => true,
+            'total' => $total,
+            'coinciden' => $coinciden,
+            'data' => $empresas->orderByRaw('id = ? DESC', [(int) $usuario->id_empresa])
+                ->orderBy('razon_social')
+                ->take($porPagina)
+                ->get(['id', 'razon_social', 'nombre', 'nit', 'dv', 'logo', 'estado']),
+        ]);
+    }
+
     public function selectEmpresa (Request $request)
     {
 

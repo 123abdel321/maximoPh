@@ -110,6 +110,7 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
         });
         Route::controller(LoginController::class)->group(function () {
             Route::post('select-empresa', 'selectEmpresa');
+            Route::get('mis-empresas', 'misEmpresas');
             Route::post('login-portafolioerp', 'loginPortafolioERP');
         });
         //CONCEPTO FACTURACION

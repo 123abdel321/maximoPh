@@ -26,6 +26,8 @@
     <link href="{{ asset('assets/css/sistema/app.css') }}?v={{ config('app.version') }}" rel="stylesheet" />
     <!-- INICIO -->
     <link href="{{ asset('assets/css/sistema/inicio.css') }}?v={{ config('app.version') }}" rel="stylesheet" />
+    <!-- ENCABEZADO Y MENÚ LATERAL -->
+    <link href="{{ asset('assets/css/sistema/cabecera.css') }}?v={{ config('app.version') }}" rel="stylesheet" />
     <!-- SELECT 2 -->
     <link href="{{ asset('assets/css/sistema/select2.min.css') }}" rel="stylesheet" />
     <link href="{{ asset('assets/css/sistema/select2-bootstrap-5-theme.min.css') }}" rel="stylesheet" />
@@ -295,6 +297,7 @@
 
     <!-- SISTEMA -->
     <script src="{{ asset('assets/js/sistema/sistema.js') }}?v={{ config('app.version') }}"></script>
+    <script src="{{ asset('assets/js/sistema/cabecera.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/conexion.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/tab-manager.js') }}?v={{ config('app.version') }}"></script>
     <!-- INICIO -->
