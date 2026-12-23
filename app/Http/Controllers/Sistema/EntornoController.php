@@ -8,7 +8,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 //MODELS
+use Carbon\Carbon;
 use App\Models\Sistema\Entorno;
+use App\Models\Empresa\Empresa;
 use App\Models\Sistema\TerminosCondiciones;
 use App\Models\Sistema\ConceptoFacturacion;
 
@@ -69,6 +71,7 @@ class EntornoController extends Controller
                 'documento_referencia_agrupado',
                 'referencia_paz_salvo',
                 'desing_factura_pdf',
+                'factura_pdf_letra',
                 'placetopay_url',
                 'placetopay_login',
                 'placetopay_trankey',
@@ -168,5 +171,82 @@ class EntornoController extends Controller
                 "message"=>$e->getMessage()
             ], 422);
         }
+    }
+    /** Diseños y tamaños que se pueden elegir en Entorno > Cuenta de cobro. */
+    const DISENOS_PDF = ["facturacion.facturaciones", "facturacion.facturaciones_v2"];
+    const LETRAS_PDF = ["1", "1.15", "1.3", "1.45"];
+
+    /**
+     * Cuenta de cobro de ejemplo para ver el diseño y el tamaño de letra antes de guardar.
+     * Usa los datos reales de la copropiedad; el propietario y los valores son inventados.
+     */
+    public function ejemploPdf(Request $request)
+    {
+        $diseno = in_array($request->get("diseno"), self::DISENOS_PDF, true)
+            ? $request->get("diseno")
+            : (Entorno::where("nombre", "desing_factura_pdf")->value("valor") ?: "facturacion.facturaciones");
+        $letra = in_array((string) $request->get("letra"), self::LETRAS_PDF, true) ? (float) $request->get("letra") : 1.15;
+
+        $empresa = Empresa::where("token_db_maximo", $request->user()["has_empresa"])->first();
+        $texto1 = $request->has("texto1") ? (string) $request->get("texto1") : (string) Entorno::where("nombre", "factura_texto1")->value("valor");
+        $texto2 = $request->has("texto2") ? (string) $request->get("texto2") : (string) Entorno::where("nombre", "factura_texto2")->value("valor");
+        $dias = (int) (Entorno::where("nombre", "dias_pronto_pago")->value("valor") ?: 10);
+
+        $hoy = Carbon::now();
+        $inicioMes = $hoy->copy()->startOfMonth();
+        $referencia = $inicioMes->format("Y-m");
+        $cuentas = [
+            (object) ["concepto" => "ADMINISTRACIÓN", "documento_referencia" => $referencia, "saldo_anterior" => 0, "total_facturas" => 285000, "total_abono" => 0, "saldo_final" => 285000],
+            (object) ["concepto" => "FONDO DE IMPREVISTOS", "documento_referencia" => $referencia, "saldo_anterior" => 0, "total_facturas" => 15000, "total_abono" => 0, "saldo_final" => 15000],
+            (object) ["concepto" => "PARQUEADERO", "documento_referencia" => $referencia, "saldo_anterior" => 0, "total_facturas" => 40000, "total_abono" => 0, "saldo_final" => 40000],
+        ];
+        $meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+        $data = [
+            "empresa" => $empresa,
+            "nit" => (object) [
+                "nombre_nit" => "PROPIETARIO DE EJEMPLO",
+                "telefono" => "300 000 0000",
+                "email" => "propietario@ejemplo.com",
+                "direccion" => "Torre 1 Apto 101",
+                "tipo_documento" => "CC",
+                "numero_documento" => "1.000.000.000",
+                "ciudad" => "",
+                "apartamentos" => "T1-101",
+            ],
+            "cuentas" => $cuentas,
+            "totales" => (object) [
+                "saldo_anterior" => 0,
+                "total_facturas" => 340000,
+                "total_abono" => 0,
+                "total_anticipos" => 0,
+                "anticipos_disponibles" => 0,
+                "descuento" => 17000,
+                "consecutivo" => "0001",
+                "fecha_manual" => $inicioMes->format("Y-m-d"),
+                "fecha_plazo" => $inicioMes->copy()->endOfMonth()->format("Y-m-d"),
+                "fecha_texto" => $meses[$inicioMes->month - 1] . " - " . $inicioMes->year,
+                "saldo_final" => 340000,
+            ],
+            "texto_1" => $texto1,
+            "texto_2" => $texto2,
+            "pronto_pago" => true,
+            // "descuento" es el total con descuento, como lo arma FacturacionPdf
+            "descuentos" => [
+                $hoy->format("Ym") . $dias => [
+                    "fecha_limite" => $inicioMes->copy()->day(min($dias, $inicioMes->daysInMonth))->format("Y-m-d"),
+                    "descuento" => 323000,
+                ],
+            ],
+            "qrFactura" => Entorno::where("nombre", "qr_facturas")->value("valor"),
+            "escala_letra" => $letra,
+            "fecha_pdf" => $hoy->format("Y-m-d H:i:s"),
+            "usuario" => $request->user()->username,
+        ];
+
+        return app("dompdf.wrapper")
+            ->loadView("pdf." . $diseno, $data)
+            ->setPaper("A4", "landscape")
+            ->stream("cuenta_de_cobro_ejemplo.pdf");
     }
 }

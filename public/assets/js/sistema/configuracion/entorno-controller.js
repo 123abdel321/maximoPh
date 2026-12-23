@@ -58,7 +58,8 @@ function entornoInit() {
     var select = [
         'documento_referencia_agrupado',
         'referencia_paz_salvo',
-        'desing_factura_pdf'
+        'desing_factura_pdf',
+        'factura_pdf_letra'
     ];
 
     var select2 = [
@@ -234,6 +235,10 @@ function entornoInit() {
         }
         
     }
+
+    // Las tarjetas de diseño del PDF muestran el valor que se acaba de cargar
+    enMarcarDiseno();
+    enMarcarLetra();
 
     $('#contenedor-canales').html(`
         <div class="col-12 text-center py-5">
@@ -712,6 +717,14 @@ $(document).on('click', '#notificaciones-tab', function () {
 });
 
 $(document).on('click', '#updateEntorno', function () {
+    // Se valida antes de mostrar "Guardando": antes comparaba el texto y nunca frenaba, y si frenaba dejaba el botón cargando
+    if (stringToNumberFloat($('#dias_pronto_pago').val()) > 30) {
+        $('#dias_pronto_pago').val(30);
+        bootstrap.Tab.getOrCreateInstance(document.getElementById('descuentos-tab')).show();
+        agregarToast('error', 'Días pronto pago', 'Maximo 30 días de pronto pago');
+        return;
+    }
+
     $("#updateEntornoLoading").show();
     $("#updateEntorno").hide();
 
@@ -742,6 +755,7 @@ $(document).on('click', '#updateEntorno', function () {
         // 'tasa_pronto_pago': stringToNumberFloat($('#tasa_pronto_pago').val()),
         'id_concepto_pago_none': $('#id_concepto_pago_none').val(),
         'desing_factura_pdf': $('#desing_factura_pdf').val(),
+        'factura_pdf_letra': $('#factura_pdf_letra').val(),
         'id_nit_por_defecto': $('#id_nit_por_defecto').val(),
 
         'id_cuenta_ingreso': $('#id_cuenta_ingreso_entorno').val(),
@@ -763,12 +777,6 @@ $(document).on('click', '#updateEntorno', function () {
         'placetopay_trankey': $('#placetopay_trankey').val(),
         'placetopay_forma_pago': $('#placetopay_forma_pago').val(),
     };
-
-    if (stringToNumberFloat($('#dias_pronto_pago').val() > 30)) {
-        $('#dias_pronto_pago').val(30);
-        agregarToast('error', 'Días pronto pago', 'Maximo 30 días de pronto pago');
-        return;
-    }
 
     $.ajax({
         url: base_url + 'entorno',
@@ -812,3 +820,45 @@ $(document).on({
         formatCurrency($(this), "blur");
     }
 }, "#containner-entorno input[data-type='currency']");
+/* ============================================================
+   DISEÑO DE LA CUENTA DE COBRO: tarjetas que cambian el select #desing_factura_pdf
+   (el select sigue siendo lo que se guarda en updateEntorno)
+   ============================================================ */
+function enMarcarDiseno() {
+    var actual = $('#desing_factura_pdf').val() || 'facturacion.facturaciones';
+    $('.en-diseno').each(function () {
+        var activo = $(this).data('diseno') === actual;
+        $(this).toggleClass('activo', activo).attr('aria-checked', activo ? 'true' : 'false');
+    });
+}
+
+$(document).on('click', '.en-diseno', function () {
+    $('#desing_factura_pdf').val($(this).data('diseno'));
+    enMarcarDiseno();
+    enMarcarLetra();
+});
+
+/* Tamaño de letra del PDF: botones que cambian el select #factura_pdf_letra */
+function enMarcarLetra() {
+    var actual = String($('#factura_pdf_letra').val() || '1.15');
+    $('.en-letra').each(function () {
+        var activo = String($(this).data('letra')) === actual;
+        $(this).toggleClass('activo', activo).attr('aria-checked', activo ? 'true' : 'false');
+    });
+}
+
+$(document).on('click', '.en-letra', function () {
+    $('#factura_pdf_letra').val(String($(this).data('letra')));
+    enMarcarLetra();
+});
+
+/* Cuenta de cobro de ejemplo con lo que hay en pantalla, sin guardar (EntornoController::ejemploPdf) */
+$(document).on('click', '#en_ver_ejemplo', function () {
+    var params = new URLSearchParams({
+        diseno: $('#desing_factura_pdf').val() || '',
+        letra: $('#factura_pdf_letra').val() || '1.15',
+        texto1: $('#factura_texto1').val() || '',
+        texto2: $('#factura_texto2').val() || '',
+    });
+    window.open('/entorno-ejemplo-pdf?' + params.toString(), '_blank');
+});

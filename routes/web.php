@@ -181,6 +181,7 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		Route::post('/importinmuebles-importar', [ImportadorInmuebles::class, 'importar'])->middleware('permission:import_inmuebles read');
 		//CONFIGURACION
 		Route::get('/entorno', [EntornoController::class, 'index'])->middleware('permission:entorno read');
+		Route::get('/entorno-ejemplo-pdf', [EntornoController::class, 'ejemploPdf'])->middleware('permission:entorno read');
 		Route::get('/usuarios', [UsuariosController::class, 'index'])->middleware('permission:usuarios read');
 		Route::get('/roles', [RolesController::class, 'index'])->middleware('permission:roles read');
 		//INFORMES

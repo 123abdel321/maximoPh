@@ -320,6 +320,8 @@ class FacturacionPdf extends AbstractPrinterPdf
             'pronto_pago' => true,
             'descuentos' => $dataDescuento,
             'qrFactura' => $qrFactura,
+            // Tamaño de letra de la versión 2 (Entorno > Cuenta de cobro > Tamaño de letra)
+            'escala_letra' => (float) (Entorno::where('nombre', 'factura_pdf_letra')->value('valor') ?: 1.15),
 			'fecha_pdf' => Carbon::now()->format('Y-m-d H:i:s'),
 			'usuario' => request()->user() ? request()->user()->username : 'MaximoPH'
 		];
