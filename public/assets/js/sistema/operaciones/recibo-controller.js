@@ -155,20 +155,26 @@
         }).join(''));
     }
 
+    /** En recibos la cuenta de la forma de pago va al débito; en crédito es un error (los cruces de anticipos no se revisan). */
+    const errorPagoRecibo = (forma) => !esCruce(forma) && Number(forma.cuenta.naturaleza_ingresos) === 1;
+
     function pintarFormasPago() {
-        $('#reciboFormaPago').html(estado.formasPago.map((forma) => {
-            const cuenta = `${forma.cuenta.cuenta} - ${forma.cuenta.nombre}`;
-            return `<div class="rc-pago ${esCruce(forma) ? 'cruce' : ''}">
-                <label for="recibo_forma_pago_${forma.id}" title="${pvTexto(cuenta)}">${pvTexto(forma.nombre)}</label>
-                <input type="text" inputmode="decimal" data-type="currency" class="form-control rc-num v-pago" id="recibo_forma_pago_${forma.id}" data-id="${forma.id}" value="0" autocomplete="off" disabled></div>`;
-        }).join('') || `<div class="rc-sin-pagos"><i class="fas fa-triangle-exclamation"></i><span><b>No hay formas de pago para recibos.</b> Aparecen las que tienen una cuenta de caja o bancos (o de anticipos de clientes) con naturaleza en ingresos. Revísalo en Formas de pago y en el plan de cuentas${typeof base_url_erp === 'undefined' ? '' : ' de Portafolio ERP'}.</span></div>`);
+        const vacio = !estado.formasPagoListas ? '' : `<div class="vc-sin-pagos"><i class="fas fa-triangle-exclamation"></i><span><b>No hay formas de pago para recibos.</b> Aparecen las que tienen una cuenta de caja o bancos (o de anticipos de clientes) con naturaleza en ingresos. Revísalo en Formas de pago y en el plan de cuentas${typeof base_url_erp === 'undefined' ? '' : ' de Portafolio ERP'}.</span></div>`;
+        $('#reciboFormaPago').html(estado.formasPago.map((forma) => `<div class="vc-ficha">
+                ${pvFichaPago(forma.id, forma.nombre, esCruce(forma), errorPagoRecibo(forma))}
+                <input type="text" inputmode="decimal" data-type="currency" class="form-control rc-num v-pago" id="recibo_forma_pago_${forma.id}" data-id="${forma.id}" value="0" autocomplete="off" aria-label="${pvTexto(forma.nombre)}" disabled></div>`).join('') || vacio);
+        pvFichasPago({
+            fichas: '#reciboFormaPago', aviso: '#avisoPagosRecibo', clave: 'recibo_aviso_pagos_cerrado',
+            filas: estado.formasPago, uso: 'ingresos', debe: 'débito', error: errorPagoRecibo, anticipo: esCruce,
+            usoTexto: (forma, anticipo) => anticipo ? 'Cruza anticipos del cliente' : 'Recibe el pago',
+        });
     }
 
     function refrescar() {
         const t = totales();
         const debeAnticipos = suma(estado.anticipos, 'saldo');
 
-        const textos = { recibo_saldo: t.debe, recibo_abono: t.abono, recibo_anticipo: t.anticipo, recibo_total: t.debe - t.abono, recibo_recibido: t.recibe, recibo_anticipo_disp: debeAnticipos, total_faltante_recibo: Math.abs(t.falta) };
+        const textos = { recibo_saldo: t.debe, recibo_abono: t.abono, recibo_anticipo: t.anticipo, recibo_total: t.debe - t.abono, recibo_recibido: t.recibe, total_pagado_recibo: Math.min(t.pagado, t.recibe), recibo_anticipo_disp: debeAnticipos, total_faltante_recibo: Math.abs(t.falta) };
         Object.entries(textos).forEach(([id, valor]) => { if (elemento(id)) elemento(id).textContent = pesos(valor); });
 
         $('#recibo_anticipo_view').toggle(t.anticipo > 0);
@@ -185,6 +191,7 @@
             $pago.prop('disabled', !activo || (esCruce(forma) && !anticipoDisponible(forma.cuenta.id)));
             if (document.activeElement !== $pago[0]) $pago.val(forma.valor ? pesos(forma.valor) : '0');
         });
+        pvMarcarFichas('#reciboFormaPago');
 
         const listo = activo && t.falta === 0;
         $('#movimientoContableRecibo').prop('disabled', !activo || !t.pagado);
@@ -609,6 +616,7 @@
     function cargarFormasPago() {
         api('forma-pago/combo-forma-pago', 'GET', { type: 'ingresos' }).done((res) => {
             estado.formasPago = (res.data || []).map((forma) => ({ ...forma, valor: 0 }));
+            estado.formasPagoListas = true;
             pintarFormasPago();
             refrescar();
         }).fail((err) => error(err, 'No se pudieron cargar las formas de pago'));
@@ -616,6 +624,8 @@
 
     window.reciboInit = function () {
         estado.formasPago = [];
+        estado.formasPagoListas = false;
+        pvVigilarCambios('#capturaRecibo .vc-lado');
         limpiarEstado();
         eventos();
         combos();

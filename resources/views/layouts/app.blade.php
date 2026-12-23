@@ -295,6 +295,7 @@
 
     <!-- SISTEMA -->
     <script src="{{ asset('assets/js/sistema/sistema.js') }}?v={{ config('app.version') }}"></script>
+    <script src="{{ asset('assets/js/sistema/capturas-fichas.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/cabecera.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/mi-perfil.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/conexion.js') }}?v={{ config('app.version') }}"></script>
