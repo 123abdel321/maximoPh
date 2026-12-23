@@ -269,7 +269,7 @@ function closeView(el) {
     // Si era la activa, ir a la de al lado (o al inicio si no queda ninguna)
     if (eraActivo) {
         var nextId = $vecina.length ? $vecina.attr('id').replace('lista_view_', '') : 'dashboard';
-        seleccionarView(nextId, $vecina.find('.seleccionar-view').text().trim() || 'Inicio');
+        seleccionarView(nextId, $vecina.find('.tab-nombre').text().trim() || 'Inicio');
     }
 }
 
@@ -295,14 +295,13 @@ function generateNewTabButton(id, nombre, icon) {
     var safeNombre = String(nombre).replace(/'/g, "\\'");
     return `
         <li class="nav-item" id="lista_view_${id}">
-            <div class="nav-link col seleccionar-view"
+            <div class="nav-link seleccionar-view" role="button" tabindex="0" title="${String(nombre).replace(/"/g, '&quot;')}"
                  onclick="seleccionarView('${id}', '${safeNombre}')"
                  id="tab-${id}">
-                <i class="${icon}"></i>&nbsp;
-                ${nombre}&nbsp;&nbsp;
-                <i class="fas fa-times-circle close_item_navigation"
-                   id="closetab_${id}"
-                   onclick="event.stopPropagation(); closeView(this)"></i>&nbsp;
+                <i class="${icon} tab-ico" aria-hidden="true"></i>
+                <span class="tab-nombre">${nombre}</span>
+                <button type="button" class="close_item_navigation" id="closetab_${id}" aria-label="Cerrar ${String(nombre).replace(/"/g, '&quot;')}"
+                   onclick="event.stopPropagation(); closeView(this)"><i class="fas fa-times" aria-hidden="true"></i></button>
             </div>
         </li>
     `;

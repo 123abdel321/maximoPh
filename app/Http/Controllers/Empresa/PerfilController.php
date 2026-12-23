@@ -41,8 +41,8 @@ class PerfilController extends Controller
             ->first();
         
         $data = [
-            'usuario_nit' => $usuarioEmpresa->nit,
-            'nombre_rol' => $usuarioEmpresa->rol->nombre
+            'usuario_nit' => optional($usuarioEmpresa)->nit,
+            'nombre_rol' => optional(optional($usuarioEmpresa)->rol)->nombre ?: 'Usuario'
         ];
 
         return view('pages.configuracion.perfil.perfil-view', $data);
@@ -50,63 +50,107 @@ class PerfilController extends Controller
 
     public function update (Request $request)
     {
-        $nitActual = null;
-        $usuarioEmpresa = UsuarioEmpresa::with('nit')
-            ->where('id_empresa', $request->user()['id_empresa'])
+        $usuarioEmpresa = UsuarioEmpresa::where('id_empresa', $request->user()['id_empresa'])
             ->where('id_usuario', $request->user()['id'])
             ->first();
 
-        if ($usuarioEmpresa->nit) {
-            $nitActual = Nits::find($usuarioEmpresa->id_nit);
+        $nitActual = $usuarioEmpresa && $usuarioEmpresa->id_nit ? Nits::find($usuarioEmpresa->id_nit) : null;
+        if (!$nitActual) {
+            return response()->json([
+                'success'=>	false,
+                'data' => [],
+                'message'=> 'Tu usuario no está vinculado a un copropietario en esta empresa.'
+            ], 422);
         }
 
-        if($nitActual && $nitActual->numero_documento != $request->get('numero_documento')){
-            $nitsExist = Nits::where('numero_documento', $request->get('numero_documento'));
-            if($nitsExist->count() > 0){
+        // La contraseña se cambia desde "Mi perfil", que pide la actual.
+        $validar = Validator::make($request->all(), [
+            'id_tipo_documento' => 'required|integer',
+            'numero_documento' => 'required|string|max:30',
+            'primer_nombre' => 'nullable|string|max:60',
+            'otros_nombres' => 'nullable|string|max:60',
+            'primer_apellido' => 'nullable|string|max:60',
+            'segundo_apellido' => 'nullable|string|max:60',
+            'razon_social' => 'nullable|string|max:150',
+            'email' => 'nullable|email|max:120',
+            'email_1' => 'nullable|email|max:120',
+            'email_2' => 'nullable|email|max:120',
+            'telefono_1' => 'nullable|string|max:30',
+            'notificaciones_mail' => 'nullable|in:0,1',
+            'notificaciones_fisica' => 'nullable|in:0,1',
+        ], [
+            'id_tipo_documento.required' => 'Elige el tipo de documento.',
+            'numero_documento.required' => 'Escribe el número de documento.',
+            'email' => 'El correo :attribute no es válido.',
+            'max' => 'El campo :attribute es demasiado largo.',
+        ], [
+            'email' => 'principal',
+            'email_1' => 'de notificación 1',
+            'email_2' => 'de notificación 2',
+        ]);
+
+        if ($validar->fails()) {
+            return response()->json([
+                'success'=>	false,
+                'data' => [],
+                'message'=> $validar->errors()
+            ], 422);
+        }
+
+        if ((string) $nitActual->numero_documento !== (string) $request->get('numero_documento')) {
+            $enUso = Nits::where('numero_documento', $request->get('numero_documento'))
+                ->where('id', '!=', $nitActual->id)
+                ->exists();
+            if ($enUso) {
                 return response()->json([
                     'success'=>	false,
-                    'data' => '',
-                    'message'=> 'El numero de documento ya esta siendo usado!'
-                ]);
+                    'data' => [],
+                    'message'=> 'Ese número de documento ya lo tiene otra persona registrada.'
+                ], 422);
             }
         }
 
-        Nits::where('id', $usuarioEmpresa->id_nit)
-            ->update([
-                'id_tipo_documento' => $request->get('id_tipo_documento'),
-                'numero_documento' => $request->get('numero_documento'),
-                'primer_apellido' => $request->get('primer_apellido'),
-                'segundo_apellido' => $request->get('segundo_apellido'),
-                'primer_nombre' => $request->get('primer_nombre'),
-                'otros_nombres' => $request->get('otros_nombres'),
-                'email' => $request->get('email'),
-                'email_1' => $request->get('email_1'),
-                'email_2' => $request->get('email_2'),
-                'telefono_1' => $request->get('telefono_1'),
-            ]);
+        $nitActual->update([
+            'id_tipo_documento' => $request->get('id_tipo_documento'),
+            'numero_documento' => $request->get('numero_documento'),
+            'primer_apellido' => $request->get('primer_apellido'),
+            'segundo_apellido' => $request->get('segundo_apellido'),
+            'primer_nombre' => $request->get('primer_nombre'),
+            'otros_nombres' => $request->get('otros_nombres'),
+            'razon_social' => $request->get('razon_social'),
+            'email' => $request->get('email'),
+            'email_1' => $request->get('email_1'),
+            'email_2' => $request->get('email_2'),
+            'telefono_1' => $request->get('telefono_1'),
+        ]);
 
-        InmuebleNit::where('id_nit', $usuarioEmpresa->id_nit)
+        InmuebleNit::where('id_nit', $nitActual->id)
             ->update([
-                'enviar_notificaciones_mail' => $request->get('notificaciones_mail'),
-                'enviar_notificaciones_fisica' => $request->get('notificaciones_fisica')
+                'enviar_notificaciones_mail' => $request->get('notificaciones_mail') ? 1 : 0,
+                'enviar_notificaciones_fisica' => $request->get('notificaciones_fisica') ? 1 : 0,
             ]);
-
-        if ($request->get('password')) {
-            User::where('id', $request->user()['id'])
-                ->update([
-                    'password' => Hash::make($request->get('password')),
-                ]);
-        }
 
         return response()->json([
             'success'=>	true,
-            'data' => [],
+            'data' => ['nombre_completo' => $nitActual->fresh()->nombre_completo],
             'message'=> 'Perfil actualizado con exito!'
         ]);
     }
 
     public function fondo (Request $request)
     {
+        $validar = Validator::make($request->all(), [
+            'newFondoSistema' => 'required|file|mimes:jpg,jpeg,png,webp|max:4096',
+        ], [
+            'newFondoSistema.required' => 'Elige una imagen.',
+            'newFondoSistema.mimes' => 'El fondo debe ser JPG, PNG o WEBP.',
+            'newFondoSistema.max' => 'El fondo no puede pasar de 4 MB.',
+        ]);
+
+        if ($validar->fails()) {
+            return response()->json(['success' => false, 'url' => null, 'message' => $validar->errors()->first()], 422);
+        }
+
         $url = null;
         $file = $request->file('newFondoSistema');
         if ($file) {
@@ -175,17 +219,34 @@ class PerfilController extends Controller
             ->first();
 
         $notificaciones = null;
-        if ($usuarioEmpresa->nit) {
+        $inmuebles = [];
+        if ($usuarioEmpresa && $usuarioEmpresa->nit) {
+            $tipos = [0 => 'Propietario', 1 => 'Inquilino', 2 => 'Inmobiliaria', 3 => 'Propietario residente'];
+            $inmuebles = InmuebleNit::with('inmueble.zona')
+                ->where('id_nit', $usuarioEmpresa->nit->id)
+                ->get()
+                ->filter(fn ($fila) => $fila->inmueble)
+                ->map(fn ($fila) => [
+                    'nombre' => $fila->inmueble->nombre,
+                    'zona' => optional($fila->inmueble->zona)->nombre,
+                    'area' => $fila->inmueble->area,
+                    'coeficiente' => $fila->inmueble->coeficiente,
+                    'porcentaje' => $fila->porcentaje_administracion,
+                    'valor' => $fila->valor_total,
+                    'tipo' => $tipos[(int) $fila->tipo] ?? 'Sin tipo',
+                ])
+                ->values();
+
             $notificaciones = DB::connection('max')->select("SELECT
                     enviar_notificaciones_mail,
                     enviar_notificaciones_fisica
                 FROM
                     inmueble_nits
                     
-                WHERE id_nit = {$usuarioEmpresa->nit->id}
+                WHERE id_nit = ?
                 
                 GROUP BY id_nit
-            ");
+            ", [$usuarioEmpresa->nit->id]);
     
             $notificaciones = collect($notificaciones);
             $notificaciones = count($notificaciones) ? $notificaciones[0] :  null;
@@ -193,7 +254,8 @@ class PerfilController extends Controller
 
         return response()->json([
             'success'=>	true,
-            'data' => $usuarioEmpresa->nit,
+            'data' => optional($usuarioEmpresa)->nit,
+            'inmuebles' => $inmuebles,
             'fondo_sistema' => $request->user()->fondo_sistema,
             'notificaciones_mail' => $notificaciones ? $notificaciones->enviar_notificaciones_mail : false,
             'notificaciones_fisica' => $notificaciones ? $notificaciones->enviar_notificaciones_fisica : false,

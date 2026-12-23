@@ -217,6 +217,14 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
             Route::put('perfil', 'update');
             Route::post('perfil', 'fondo');
         });
+        //MI PERFIL (panel del menú del avatar)
+        Route::controller(\App\Http\Controllers\Empresa\MiPerfilController::class)->group(function () {
+            Route::get('mi-perfil', 'show');
+            Route::put('mi-perfil', 'update')->middleware('throttle:20,1');
+            Route::put('mi-perfil/clave', 'clave')->middleware('throttle:6,1,clave');
+            Route::post('mi-perfil/avatar', 'avatar')->middleware('throttle:10,1,avatar');
+            Route::delete('mi-perfil/avatar', 'quitarAvatar');
+        });
         //PLAN CUENTAS
         Route::controller(PlanCuentaController::class)->group(function () {
             Route::get('plan-cuenta/combo-cuenta', 'comboCuenta')->middleware('permission:cartera read|impuestos_iva read|concepto_facturacion read|entorno read|recibo read');

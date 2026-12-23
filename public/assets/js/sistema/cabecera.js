@@ -191,3 +191,34 @@
         }, 200);
     });
 })();
+
+/* ============================================================
+   PORTAFOLIO ERP desde el menú del avatar (misma cuenta: login-portafolioerp)
+   La pestaña se abre ya, con el clic: abierta después de la respuesta, el navegador la bloquea.
+   ============================================================ */
+$(document).on('click', '[data-entrar-erp]', function (e) {
+    e.preventDefault();
+    const $enlace = $(this);
+    if ($enlace.hasClass('cargando')) return;
+
+    const ventana = window.open('', '_blank');
+    if (ventana) ventana.document.write('<title>Entrando a Portafolio ERP…</title><p style="font-family:system-ui,sans-serif;padding:32px;color:#5d6b82">Entrando a Portafolio ERP…</p>');
+    $enlace.addClass('cargando').find('.cab-opcion-fin').attr('class', 'fas fa-spinner fa-spin cab-opcion-fin');
+
+    $.ajax({ url: base_url + 'login-portafolioerp', method: 'POST', headers: headers, dataType: 'json' })
+        .done((res) => {
+            const url = base_web_erp + res.data;
+            if (ventana) ventana.location.replace(url); else window.open(url, '_blank', 'noopener');
+        })
+        .fail((xhr) => {
+            if (ventana) ventana.close();
+            const m = xhr.responseJSON && xhr.responseJSON.message;
+            agregarToast('error', 'No se pudo entrar a Portafolio ERP', typeof m === 'string' ? m : 'Inténtalo de nuevo.', true, 6000);
+        })
+        .always(() => $enlace.removeClass('cargando').find('.cab-opcion-fin').attr('class', 'fas fa-arrow-up-right-from-square cab-opcion-fin'));
+});
+
+/* Pestañas abiertas: se abren también con Enter o espacio (son botones para el teclado) */
+$(document).on('keydown', '#footer-navigation .seleccionar-view', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === this) { e.preventDefault(); this.click(); }
+});

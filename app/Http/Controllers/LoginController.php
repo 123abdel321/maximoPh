@@ -585,12 +585,13 @@ class LoginController extends Controller
 
                 $userPortafolio->id_empresa = $empresaERP->id;
                 $userPortafolio->has_empresa = $empresaERP->token_db;
-                $userPortafolio->about = $this->generateRandomString(10);
+                // Código de un solo uso para login-direct del ERP: vence a los 5 minutos (la hora va al final)
+                $userPortafolio->about = \Illuminate\Support\Str::random(32) . '.' . time();
                 $userPortafolio->save();
 
                 return response()->json([
                     "success"=>false,
-                    'data' => 'login-direct?email='.$userPortafolio->email.'&code_login='.base64_encode($userPortafolio->about),
+                    'data' => 'login-direct?email=' . rawurlencode($userPortafolio->email) . '&code_login=' . rawurlencode(base64_encode($userPortafolio->about)),
                     "message"=>'Url generada con exito'
                 ], 200);
             }

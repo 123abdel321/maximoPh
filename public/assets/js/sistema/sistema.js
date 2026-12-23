@@ -201,7 +201,8 @@ $imagenes = [
 
 var urlImgFondo = $imagenes[getRandomInt($imagenes.length)];
 
-if (localStorage.getItem("fondo_sistema") != 'null' && localStorage.getItem("fondo_sistema") != '') {
+const fondoPropio = localStorage.getItem("fondo_sistema");
+if (fondoPropio && fondoPropio !== 'null') {
     urlImgFondo = bucketUrl + localStorage.getItem("fondo_sistema");
 }
 setTimeout(function(){

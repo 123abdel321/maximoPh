@@ -90,6 +90,9 @@ Route::get('/register', [LoginController::class, 'show'])->name('login')->middle
 Route::post('/login', [LoginController::class, 'login'])->middleware('guest');
 Route::get('/welcome', [LoginController::class, 'welcome'])->middleware('guest');
 Route::post('logout', [LoginController::class, 'logout'])->name('logout');
+// Entrada directa desde Portafolio ERP (pase firmado de un solo uso)
+Route::get('/entrar-erp', [\App\Http\Controllers\EntradaErpController::class, 'mostrar']);
+Route::post('/entrar-erp', [\App\Http\Controllers\EntradaErpController::class, 'entrar'])->middleware('throttle:10,1');
 Route::get('/paz-y-salvo-publico', [PazSalvoController::class, 'showPdfPublico']);
 
 Route::group(['middleware' => ['auth:sanctum']], function () {

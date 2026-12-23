@@ -73,6 +73,7 @@
         @endif
         @include('layouts.navbars.auth.sidenav', ['menus', $menus])
         @include('layouts.navbars.auth.topnav', ['rol_usuario', $rol_usuario])
+        @include('layouts.partials.mi-perfil')
         <div id="contenerdores-views" class="tab-content clearfix" onclick="closeMenu()">
             <main class="tab-pane main-content border-radius-lg change-view active" style="margin-left: 5px;" id="containner-dashboard">
             </main>
@@ -298,6 +299,7 @@
     <!-- SISTEMA -->
     <script src="{{ asset('assets/js/sistema/sistema.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/cabecera.js') }}?v={{ config('app.version') }}"></script>
+    <script src="{{ asset('assets/js/sistema/mi-perfil.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/conexion.js') }}?v={{ config('app.version') }}"></script>
     <script src="{{ asset('assets/js/sistema/tab-manager.js') }}?v={{ config('app.version') }}"></script>
     <!-- INICIO -->

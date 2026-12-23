@@ -49,4 +49,14 @@ return [
         'envios_por_minuto' => env('ECO_ENVIOS_POR_MINUTO', 50),
     ],
 
+    // Portafolio Shop: acceso desde el menú del avatar
+    'portafolio_shop' => [
+        'url' => rtrim(env('PORTAFOLIO_SHOP_URL', 'https://portafolioshop.com'), '/'),
+    ],
+
+    // Entrada directa desde Portafolio ERP: el ERP firma un pase con esta clave (= MAXIMO_SSO_SECRET del ERP)
+    'erp_sso' => [
+        'secreto' => env('ERP_SSO_SECRET'),
+    ],
+
 ];

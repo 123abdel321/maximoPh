@@ -1,22 +1,111 @@
-var $comboCiudadPerfil = null
+/* Perfil de copropietario: datos del nit, inmuebles, notificaciones de factura, foto y fondo del sistema.
+   La contraseña se cambia desde "Mi perfil" (pide la actual). */
 var $comboTipoDocumentoPerfil = null;
+var copOriginal = null;
+
+function copEsc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function copMensaje(res, porDefecto) {
+    const m = res && res.message;
+    if (m && typeof m === 'object') return Object.values(m).flat()[0] || porDefecto;
+    return typeof m === 'string' && m ? m : porDefecto;
+}
+
+/* Campos del formulario: id del input -> nombre que espera el backend */
+const COP_CAMPOS = {
+    id_tipo_documento_perfil: 'id_tipo_documento',
+    numero_documento_perfil: 'numero_documento',
+    primer_nombre_perfil: 'primer_nombre',
+    otros_nombres_perfil: 'otros_nombres',
+    primer_apellido_perfil: 'primer_apellido',
+    segundo_apellido_perfil: 'segundo_apellido',
+    razon_social_perfil: 'razon_social',
+    email_perfil: 'email',
+    telefono_1_perfil: 'telefono_1',
+    email_1_perfil: 'email_1',
+    email_2_perfil: 'email_2',
+};
+
+function copLeer() {
+    const data = {};
+    Object.keys(COP_CAMPOS).forEach((id) => {
+        const v = $('#' + id).val();
+        data[COP_CAMPOS[id]] = typeof v === 'string' ? v.trim() : (v || '');
+    });
+    data.notificaciones_mail = $('#enviar_notificaciones_mail').is(':checked') ? '1' : '0';
+    data.notificaciones_fisica = $('#enviar_notificaciones_fisica').is(':checked') ? '1' : '0';
+    return data;
+}
+
+function copMarcarCambios() {
+    if (!copOriginal) return;
+    const hay = JSON.stringify(copLeer()) !== JSON.stringify(copOriginal);
+    $('#cop-guardar').toggleClass('con-cambios', hay);
+    $('#cop-deshacer').prop('hidden', !hay);
+    $('#cop-estado').html(hay
+        ? '<i class="fas fa-circle-dot" aria-hidden="true"></i> Tienes cambios sin guardar'
+        : '<i class="fas fa-circle-check" aria-hidden="true"></i> Todo está guardado');
+}
+
+function copPintarFondo(ruta) {
+    const url = ruta ? (/^https?:\/\//i.test(ruta) ? ruta : bucketUrl + ruta) : null;
+    // Sin fondo propio mostramos el que el sistema tiene puesto ahora
+    const actual = url ? `url("${url}")` : $('.fondo-sistema').css('background-image');
+    const valido = actual && actual !== 'none';
+    $('#cop-fondo-prev').css('background-image', valido ? actual : '');
+    $('#cop-portada').css('background-image', valido ? actual : '').toggleClass('con-fondo', !!valido);
+}
+
+function copPintarInmuebles(lista) {
+    const $l = $('#cop-inmuebles').attr('aria-busy', 'false').empty();
+    lista = lista || [];
+    if (!lista.length) {
+        $l.append('<li class="cop-nada">Aún no tienes inmuebles asociados en esta copropiedad.</li>');
+        $('#cop-sello-inm').prop('hidden', true);
+        return;
+    }
+    const pesos = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+    const num = (v, dec) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec }));
+
+    lista.forEach((i) => {
+        const inquilino = /inquilino/i.test(i.tipo || '');
+        $l.append(`
+            <li class="cop-inm">
+                <div class="cop-inm-cab">
+                    <b>${copEsc(i.nombre || 'Inmueble')}</b>
+                    <span class="cop-inm-tipo${inquilino ? ' inquilino' : ''}">${copEsc(i.tipo)}</span>
+                </div>
+                <p class="cop-inm-zona">${copEsc(i.zona || 'Sin zona')}</p>
+                <dl class="cop-inm-datos">
+                    <div><dt>Área</dt><dd>${i.area ? num(i.area, 2) + ' m²' : '—'}</dd></div>
+                    <div><dt>Tu parte</dt><dd>${i.porcentaje !== null && i.porcentaje !== undefined ? num(i.porcentaje, 2) + '%' : '—'}</dd></div>
+                    <div><dt>Administración</dt><dd>${i.valor ? copEsc(pesos.format(i.valor)) : '—'}</dd></div>
+                </dl>
+            </li>`);
+    });
+    $('#cop-sello-inm').prop('hidden', false).find('span').text(lista.length === 1 ? '1 inmueble' : `${lista.length} inmuebles`);
+}
 
 function perfilInit() {
-    $comboTipoDocumentoPerfil = $('#id_tipo_documento_perfil').select2({
-        theme: 'bootstrap-5',
-        dropdownParent: $('#nitFormModal'),
-        delay: 250,
-        ajax: {
-            url: base_url_erp+'nit/combo-tipo-documento',
-            headers: headersERP,
-            dataType: 'json',
-            processResults: function (data) {
-                return {
-                    results: data.data
-                };
-            }
-        }
-    });
+    if ($('#id_tipo_documento_perfil').length) {
+        $comboTipoDocumentoPerfil = $('#id_tipo_documento_perfil').select2({
+            theme: 'bootstrap-5',
+            dropdownParent: $('#cop'),
+            width: '100%',
+            placeholder: 'Elige el tipo',
+            delay: 250,
+            ajax: {
+                url: base_url_erp + 'nit/combo-tipo-documento',
+                headers: headersERP,
+                dataType: 'json',
+                processResults: (data) => ({ results: data.data }),
+            },
+        });
+    }
+
+    copPintarFondo(null);
 
     $.ajax({
         url: base_url + 'perfil',
@@ -24,158 +113,87 @@ function perfilInit() {
         headers: headers,
         dataType: 'json',
     }).done((res) => {
-        if (res.data) {
-            var data = res.data;
-            if(data.tipo_documento){
-                var dataCuenta = {
-                    id: data.tipo_documento.id,
-                    text: data.tipo_documento.codigo + ' - ' + data.tipo_documento.nombre
-                };
-                var newOption = new Option(dataCuenta.text, dataCuenta.id, false, false);
-                $comboTipoDocumentoPerfil.append(newOption).trigger('change');
-                $comboTipoDocumentoPerfil.val(dataCuenta.id).trigger('change');
-            }
+        copPintarFondo(res.fondo_sistema);
+        const data = res.data;
+        if (!data) return;
 
-            $("#numero_documento_perfil").val(data.numero_documento);
-            $("#primer_nombre_perfil").val(data.primer_apellido);
-            $("#otros_nombres_perfil").val(data.otros_nombres);
-            $("#primer_apellido_perfil").val(data.primer_nombre);
-            $("#segundo_apellido_perfil").val(data.segundo_apellido);
-            $("#razon_social_perfil").val(data.razon_social);
-            $("#email_perfil").val(data.email);
-            $('#default_fondo_sistema').attr('src', 'https://porfaolioerpbucket.nyc3.digitaloceanspaces.com/'+res.fondo_sistema);
-            $("#telefono_1_perfil").val(data.telefono_1);
-            $("#email_1_perfil").val(data.email_1);
-            $("#email_2_perfil").val(data.email_2);
-            $('#enviar_notificaciones_mail').prop('checked', res.notificaciones_mail ? true : false);
-            $('#enviar_notificaciones_fisica').prop('checked', res.notificaciones_fisica ? true : false);
-
+        if (data.tipo_documento) {
+            const opcion = new Option(data.tipo_documento.codigo + ' - ' + data.tipo_documento.nombre, data.tipo_documento.id, true, true);
+            $comboTipoDocumentoPerfil.append(opcion).trigger('change');
         }
-    }).fail((err) => {
+
+        $('#numero_documento_perfil').val(data.numero_documento);
+        $('#primer_nombre_perfil').val(data.primer_nombre);
+        $('#otros_nombres_perfil').val(data.otros_nombres);
+        $('#primer_apellido_perfil').val(data.primer_apellido);
+        $('#segundo_apellido_perfil').val(data.segundo_apellido);
+        $('#razon_social_perfil').val(data.razon_social);
+        $('#email_perfil').val(data.email);
+        $('#telefono_1_perfil').val(data.telefono_1);
+        $('#email_1_perfil').val(data.email_1);
+        $('#email_2_perfil').val(data.email_2);
+        $('#enviar_notificaciones_mail').prop('checked', !!Number(res.notificaciones_mail));
+        $('#enviar_notificaciones_fisica').prop('checked', !!Number(res.notificaciones_fisica));
+
+        copPintarInmuebles(res.inmuebles);
+        copOriginal = copLeer();
+        copMarcarCambios();
+    }).fail(() => {
+        $('#cop-inmuebles').attr('aria-busy', 'false').html('<li class="cop-nada">No pudimos cargar tus inmuebles. Recarga la pantalla.</li>');
+        agregarToast('error', 'No se pudo cargar tu perfil', 'Revisa tu conexión e inténtalo de nuevo.', true);
     });
 }
 
-function readURLperfil(input) {
-    if (input.files && input.files[0]) {
-        var reader = new FileReader();
-        reader.onload = function (e) {
-            newImgProfile = e.target.result;
-            $('#default_avatar_perfil').show();
-            $('#default_name_perfil').hide();
-            $('#default_avatar_perfil').attr('src', e.target.result);
-        };
+/* Cambios sin guardar */
+$(document).on('input change', '#cop-form :input, #cop-correos-extra :input, #enviar_notificaciones_mail, #enviar_notificaciones_fisica', function () {
+    $(this).removeClass('is-invalid').siblings('.cop-error').remove();
+    copMarcarCambios();
+});
 
-        reader.readAsDataURL(input.files[0]);
+$(document).on('click', '#cop-deshacer', function () {
+    if (!copOriginal) return;
+    Object.keys(COP_CAMPOS).forEach((id) => {
+        if (id === 'id_tipo_documento_perfil') $comboTipoDocumentoPerfil.val(copOriginal.id_tipo_documento).trigger('change');
+        else $('#' + id).val(copOriginal[COP_CAMPOS[id]]);
+    });
+    $('#enviar_notificaciones_mail').prop('checked', copOriginal.notificaciones_mail === '1');
+    $('#enviar_notificaciones_fisica').prop('checked', copOriginal.notificaciones_fisica === '1');
+    $('#cop .is-invalid').removeClass('is-invalid');
+    $('#cop .cop-error').remove();
+    copMarcarCambios();
+});
 
-        var ajxForm = document.getElementById("perfil-imagen");
-        var data = new FormData(ajxForm);
-        var xhr = new XMLHttpRequest();
-
-        xhr.open("POST", "perfil-avatar");
-        xhr.send(data);
-        xhr.onload = function(res) {
-            var responseData = JSON.parse(res.currentTarget.response);
-            $("#updatePerfil").show();
-            $("#updatePerfilLoading").hide();
-        };
-        xhr.onerror = function (res) {
-            $("#updatePerfil").show();
-            $("#updatePerfilLoading").hide();
-            console.log('res: ',res);
-        };
-    }
-}
-
-function readURLFondoSistemaPerfil(input) {
-    if (input.files && input.files[0]) {
-        var reader = new FileReader();
-
-        reader.onload = function (e) {
-            fondoSistema = e.target.result;
-            $('#empresa_fondo_sistema').attr('src', e.target.result);
-        };
-
-        reader.readAsDataURL(input.files[0]);
-
-        $('#default_fondo_sistema').hide();
-        $('#empresa_fondo_sistema').show();
-
-        $("#updatePerfil").hide();
-        $("#updatePerfilLoading").show();
-
-        var ajxForm = document.getElementById("fondo-imagen-perfil");
-        var data = new FormData(ajxForm);
-        var xhr = new XMLHttpRequest();
-
-        xhr.open("POST", "perfil-fondo");
-        xhr.send(data);
-        xhr.onload = function(res) {
-            var responseData = JSON.parse(res.currentTarget.response);
-            $("#updatePerfil").show();
-            $("#updatePerfilLoading").hide();
-
-            setTimeout(function(){
-                $(".fondo-sistema").css('background-image', 'url(' +bucketUrl + responseData.url+ ')');
-            },100);
-        };
-        xhr.onerror = function (res) {
-            $("#updatePerfil").show();
-            $("#updatePerfilLoading").hide();
-            console.log('res: ',res);
-        };
-    }
-}
-
-function validateUserPasswordPerfil(newPassword = true) {
-    var contrasena = $("#password_usuario_perfil").val();
-    var confirmarContrasena = $("#password_confirm_perfil").val();
-
-    if (newPassword) {
-        if (!contrasena || !confirmarContrasena) {
-            $('#password_confirm_perfil').removeClass("is-valid");
-            $('#password_confirm_perfil').addClass("is-invalid");
-            $('#password-error-perfil').text('La contraseña es obligatoria');
-            return false;
-        }
-    }
-
-    if (contrasena != confirmarContrasena) {
-        $('#password_confirm_perfil').removeClass("is-valid");
-        $('#password_confirm_perfil').addClass("is-invalid");
-        $('#password-error-perfil').text('Las contraseñas no coinciden');
-        return false;
-    }
-
-    $('#password_confirm_perfil').addClass("is-valid");
-    $('#password_confirm_perfil').removeClass("is-invalid");
-
-    return true;
-}
-
+/* Guardar */
 $(document).on('click', '#updatePerfil', function () {
+    const $b = $(this);
+    const data = copLeer();
 
-    if (!validateUserPasswordPerfil(false)) {
+    $('#cop .is-invalid').removeClass('is-invalid');
+    $('#cop .cop-error').remove();
+
+    const error = (id, texto) => {
+        const $c = $('#' + id).addClass('is-invalid');
+        $c.closest('.cop-campo').append(`<span class="cop-error">${copEsc(texto)}</span>`);
+        return $c;
+    };
+    const correo = (v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    const fallas = [];
+    if (!data.id_tipo_documento) fallas.push(error('id_tipo_documento_perfil', 'Elige el tipo de documento.'));
+    if (!data.numero_documento) fallas.push(error('numero_documento_perfil', 'Escribe tu número de documento.'));
+    if (!data.razon_social && !data.primer_nombre) fallas.push(error('primer_nombre_perfil', 'Escribe tu nombre.'));
+    if (!data.razon_social && !data.primer_apellido) fallas.push(error('primer_apellido_perfil', 'Escribe tu apellido.'));
+    ['email_perfil', 'email_1_perfil', 'email_2_perfil'].forEach((id) => {
+        if (!correo(data[COP_CAMPOS[id]])) fallas.push(error(id, 'Este correo no es válido.'));
+    });
+    if (data.notificaciones_mail === '1' && !data.email && !data.email_1 && !data.email_2) {
+        fallas.push(error('email_perfil', 'Para recibir la factura por correo necesitamos al menos un correo.'));
+    }
+    if (fallas.length) {
+        fallas[0].trigger('focus');
         return;
     }
 
-    $("#updatePerfilLoading").show();
-    $("#updatePerfil").hide();
-
-    let data = {
-        id_tipo_documento: $("#id_tipo_documento_perfil").val(),
-        numero_documento: $('#numero_documento_perfil').val(),
-        primer_nombre: $('#primer_nombre_perfil').val(),
-        otros_nombres: $('#otros_nombres_perfil').val(),
-        primer_apellido: $('#primer_apellido_perfil').val(),
-        segundo_apellido: $('#segundo_apellido_perfil').val(),
-        email: $('#email_perfil').val(),
-        telefono_1: $('#telefono_1_perfil').val(),
-        email_1: $("#email_1_perfil").val(),
-        email_2: $("#email_2_perfil").val(),
-        password: $("#password_usuario_perfil").val(),
-        notificaciones_mail: $("input[type='checkbox']#enviar_notificaciones_mail").is(':checked') ? '1' : '0',
-        notificaciones_fisica: $("input[type='checkbox']#enviar_notificaciones_fisica").is(':checked') ? '1' : '0',
-    }
+    $b.prop('disabled', true).find('span').text('Guardando…');
 
     $.ajax({
         url: base_url + 'perfil',
@@ -184,26 +202,94 @@ $(document).on('click', '#updatePerfil', function () {
         headers: headers,
         dataType: 'json',
     }).done((res) => {
-        if(res.success){
-            $('#updatePerfil').show();
-            $('#updatePerfilLoading').hide();
-            agregarToast('exito', 'Actualización exitosa', 'Perfil actualizado con exito!', true);
-        }
+        copOriginal = copLeer();
+        copMarcarCambios();
+        if (res.data && res.data.nombre_completo) $('#cop-nombre').text(res.data.nombre_completo);
+        $('#cop-sello-doc span').text(data.numero_documento);
+        agregarToast('exito', 'Perfil guardado', 'Tus datos quedaron actualizados.', true);
     }).fail((err) => {
-        $('#updatePerfil').show();
-        $('#updatePerfilLoading').hide();
-        var errorsMsg = "";
-        var mensaje = err.responseJSON.message;
-        if(typeof mensaje  === 'object' || Array.isArray(mensaje)){
-            for (field in mensaje) {
-                var errores = mensaje[field];
-                for (campo in errores) {
-                    errorsMsg += "- "+errores[campo]+" <br>";
-                }
-            };
-        } else {
-            errorsMsg = mensaje
+        const res = err.responseJSON || {};
+        if (res.message && typeof res.message === 'object') {
+            const inverso = {};
+            Object.keys(COP_CAMPOS).forEach((id) => { inverso[COP_CAMPOS[id]] = id; });
+            Object.keys(res.message).forEach((campo) => {
+                if (inverso[campo]) error(inverso[campo], [].concat(res.message[campo])[0]);
+            });
         }
-        agregarToast('error', 'Creación errada', errorsMsg);
+        agregarToast('error', 'No se pudo guardar', copMensaje(res, 'Inténtalo de nuevo.'), true);
+    }).always(() => {
+        $b.prop('disabled', false).find('span').text('Guardar cambios');
     });
+});
+
+/* Foto: usa el mismo servicio que "Mi perfil" (también actualiza la foto del copropietario) */
+$(document).on('change', '#imagen_perfil', function () {
+    const archivo = this.files && this.files[0];
+    this.value = '';
+    if (!archivo) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(archivo.type)) return agregarToast('error', 'Formato no válido', 'La foto debe ser JPG, PNG o WEBP.', true);
+    if (archivo.size > 2 * 1024 * 1024) return agregarToast('error', 'La foto es muy pesada', 'Elige una de máximo 2 MB.', true);
+
+    const previa = URL.createObjectURL(archivo);
+    const $a = $('#cop-avatar');
+    const antes = $a.css('background-image');
+    const teniaFoto = $a.hasClass('con-foto');
+    $a.css('background-image', `url("${previa}")`).addClass('con-foto subiendo');
+
+    const cuerpo = new FormData();
+    cuerpo.append('avatar', archivo);
+    fetch(base_url + 'mi-perfil/avatar', {
+        method: 'POST',
+        body: cuerpo,
+        headers: { Authorization: headers.Authorization, 'X-CSRF-TOKEN': headers['X-CSRF-TOKEN'], Accept: 'application/json' },
+    })
+        .then(async (r) => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            if (!ok) throw res;
+            const url = res.data && res.data.avatar;
+            if (url) {
+                $a.css('background-image', `url("${url}")`);
+                $('.cab-avatar, .cab-quien-avatar').css('background-image', `url("${url}")`).text('');
+            }
+            agregarToast('exito', 'Foto actualizada', 'Ya se ve en tu perfil y en el encabezado.', true);
+        })
+        .catch((res) => {
+            $a.css('background-image', teniaFoto ? antes : '').toggleClass('con-foto', teniaFoto);
+            agregarToast('error', 'No se pudo subir la foto', copMensaje(res, 'Inténtalo de nuevo.'), true);
+        })
+        .finally(() => { $a.removeClass('subiendo'); URL.revokeObjectURL(previa); });
+});
+
+/* Fondo del sistema */
+$(document).on('change', '#newFondoSistema', function () {
+    const archivo = this.files && this.files[0];
+    if (!archivo) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(archivo.type)) { this.value = ''; return agregarToast('error', 'Formato no válido', 'El fondo debe ser JPG, PNG o WEBP.', true); }
+    if (archivo.size > 4 * 1024 * 1024) { this.value = ''; return agregarToast('error', 'La imagen es muy pesada', 'Elige una de máximo 4 MB.', true); }
+
+    const previa = URL.createObjectURL(archivo);
+    $('#cop-fondo-prev').css('background-image', `url("${previa}")`).addClass('subiendo');
+
+    const cuerpo = new FormData();
+    cuerpo.append('newFondoSistema', archivo);
+    this.value = '';
+    fetch(base_url + 'perfil', {
+        method: 'POST',
+        body: cuerpo,
+        headers: { Authorization: headers.Authorization, 'X-CSRF-TOKEN': headers['X-CSRF-TOKEN'], Accept: 'application/json' },
+    })
+        .then(async (r) => ({ ok: r.ok, res: await r.json().catch(() => ({})) }))
+        .then(({ ok, res }) => {
+            if (!ok || !res.url) throw res;
+            localStorage.setItem('fondo_sistema', res.url);
+            $('.fondo-sistema').css('background-image', `url("${bucketUrl + res.url}")`);
+            copPintarFondo(res.url);
+            agregarToast('exito', 'Fondo actualizado', 'Así se verá el sistema de ahora en adelante.', true);
+        })
+        .catch((res) => {
+            const propio = localStorage.getItem('fondo_sistema');
+            copPintarFondo(propio && propio !== 'null' ? propio : null);
+            agregarToast('error', 'No se pudo cambiar el fondo', copMensaje(res, 'Inténtalo de nuevo.'), true);
+        })
+        .finally(() => { $('#cop-fondo-prev').removeClass('subiendo'); URL.revokeObjectURL(previa); });
 });
