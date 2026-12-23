@@ -1,0 +1,77 @@
+/* ============================================================
+   TEMA DE TEMPORADA (temas.js)
+   Navidad a la colombiana, sutil: un alumbrado fino con bombillos amarillo, azul y rojo
+   en ese orden, un saludo corto con la banderita según la fecha y el gorro en el avatar.
+   Sin nieve ni renos. Se activa con la clase .tema-navidad en el body.
+   ============================================================ */
+:root {
+    --tn-amarillo: #f6c945;
+    --tn-azul: #5b8def;
+    --tn-rojo: #e8505b;
+}
+
+/* ---------- Alumbrado: un cable parejo con bombillos espaciados igual (SVG de temas.js) ---------- */
+.tn-guirnalda { display: none; }
+/* Debajo del menú lateral (z 99) y de su fondo (z 98): no tapa el menú abierto */
+.tema-navidad .tn-guirnalda { position: absolute; top: 0; left: 0; right: 0; z-index: 96; display: block; height: 26px; overflow: hidden; pointer-events: none; }
+.tema-navidad .navbar.cab { padding-top: 12px !important; }
+.tn-guirnalda svg { display: block; }
+.tn-cable { fill: none; stroke: rgba(255, 255, 255, .16); stroke-width: 1; }
+.tn-luz { animation: tn-titila 4s ease-in-out infinite; }
+.tn-luz .tn-halo { opacity: .22; }
+/* Titilan por color, en ola: amarillo, luego azul, luego rojo */
+.tn-luz.c1 { animation-delay: -1.33s; }
+.tn-luz.c2 { animation-delay: -2.66s; }
+@keyframes tn-titila {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .45; }
+}
+
+/* ---------- Saludo: una línea con la banderita ---------- */
+.tn-saludo[hidden] { display: none !important; }
+.tn-saludo { flex: none; display: inline-flex; align-items: center; gap: 8px; color: rgba(255, 255, 255, .78); font-size: 13px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
+/* Bandera de Colombia en sus proporciones: amarillo 2, azul 1, rojo 1 */
+.tn-saludo-bandera { flex: none; width: 4px; height: 16px; border-radius: 2px; background: linear-gradient(var(--tn-amarillo) 0 50%, var(--tn-azul) 50% 75%, var(--tn-rojo) 75%); }
+
+/* ---------- Gorro en el avatar ---------- */
+.tema-navidad .cab-avatar { position: relative; overflow: visible; }
+.tema-navidad .cab-avatar::after { content: ""; position: absolute; top: -14px; left: -11px; width: 30px; height: 24px; pointer-events: none; transform: rotate(-24deg);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M6 24C8 12 16 4 28 5c5 1 8 5 8 10-3-3-6-4-9-3 3 4 4 8 5 12Z' fill='%23d62839'/%3E%3Cpath d='M9 20c6-1 14-1 22 1' stroke='%23a3182a' stroke-width='1.5' fill='none' opacity='.6'/%3E%3Crect x='3' y='21' width='32' height='9' rx='4.5' fill='%23fff'/%3E%3Ccircle cx='36' cy='16' r='4.2' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+
+/* ---------- Tuerca de los dioses ---------- */
+.cab-tema { position: relative; }
+.cab-tema .cab-menu i { transition: transform .4s ease; }
+.cab-tema .cab-menu[aria-expanded=true] i { transform: rotate(90deg); }
+.cab-tema-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 1060; width: 320px; max-width: calc(100vw - 24px); padding: 6px; border: 1px solid #e4e7ec; border-radius: 14px; background: #fff; color: #101828; box-shadow: 0 18px 48px rgba(16, 24, 40, .25); }
+.cab-tema-panel[hidden] { display: none; }
+.cab-tema-cabeza { padding: 8px 10px 10px; }
+.cab-tema-cabeza b { display: block; font-size: 14px; font-weight: 700; }
+.cab-tema-cabeza small { display: block; margin-top: 1px; color: #667085; font-size: 12px; }
+
+.cab-tema-op { position: relative; display: flex; align-items: center; gap: 11px; margin: 0; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; transition: background .12s, border-color .12s; }
+.cab-tema-op:hover { background: #f2f4f7; }
+.cab-tema-op input { position: absolute; opacity: 0; pointer-events: none; }
+.cab-tema-op:has(input:checked) { border-color: #c7d7fe; background: #eef3ff; }
+.cab-tema-op:has(input:focus-visible) { outline: 2px solid #1d4ed8; outline-offset: 1px; }
+.cab-tema-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: #f2f4f7; color: #667085; font-size: 14px; }
+.cab-tema-ico.auto { background: #eef3ff; color: #1d4ed8; }
+.cab-tema-ico.navidad { background: linear-gradient(135deg, #fff4c2, #ffe0e3); color: #c01c2c; }
+.cab-tema-texto { flex: 1; min-width: 0; color: #101828; font-size: 13px; font-weight: 600; line-height: 1.25; }
+.cab-tema-texto small { display: block; margin-top: 2px; color: #667085; font-size: 11.5px; font-weight: 500; }
+.cab-tema-marca { flex: none; color: #1d4ed8; font-size: 12px; opacity: 0; }
+.cab-tema-op:has(input:checked) .cab-tema-marca { opacity: 1; }
+.cab-tema-panel.guardando .cab-tema-op { cursor: progress; opacity: .7; }
+.cab-tema-hoy { margin: 6px 4px 2px; padding: 8px 10px; border-radius: 10px; background: #f9fafb; color: #475467; font-size: 12px; line-height: 1.35; }
+.cab-tema-hoy:empty { display: none; }
+
+/* ---------- Pantallas pequeñas y menos movimiento ---------- */
+@media (max-width: 991px) {
+    .tn-saludo { display: none !important; }
+}
+@media (max-width: 767px) {
+    .cab-tema-panel { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tn-luz { animation: none; }
+}
