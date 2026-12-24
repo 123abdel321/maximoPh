@@ -40,8 +40,15 @@ class InstaladorEmpresa extends AbstractPortafolioSender
             'telefono' => $this->dataEmpresa->telefono,
             'direccion' => $this->dataUsuario->address,
             'correo' => $this->dataUsuario->email,
-            'password' => $this->dataEmpresa->nit,
+            // Sin contraseña: antes iba el NIT, que es público. El ERP le pone una aleatoria;
+            // el dueño entra desde aquí con el enlace firmado o la recupera por código en el ERP.
 		];
+	}
+
+	/** La ruta del ERP que crea empresas solo responde con esta clave compartida. */
+	protected function cabecerasExtra(): array
+	{
+		return ['X-Portafolio-Instalador' => (string) config('services.portafolio.clave_instalador')];
 	}
 
 }

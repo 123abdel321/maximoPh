@@ -59,4 +59,9 @@ return [
         'secreto' => env('ERP_SSO_SECRET'),
     ],
 
+    // Crear la empresa en Portafolio ERP al instalar (= MAXIMO_CLAVE_INSTALADOR del ERP). Sin ella el ERP no la crea
+    'portafolio' => [
+        'clave_instalador' => env('PORTAFOLIO_CLAVE_INSTALADOR'),
+    ],
+
 ];

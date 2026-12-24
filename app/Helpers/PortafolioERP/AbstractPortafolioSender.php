@@ -32,7 +32,7 @@ abstract class AbstractPortafolioSender
                 'Content-Type' => 'application/json',
                 'X-Requested-With' => 'XMLHttpRequest',
                 'Authorization' => $bearerToken,
-            ] + OrigenMaximo::cabeceras()) // quién lo hace, para "Usuarios en vivo" del ERP
+            ] + $this->cabecerasExtra() + OrigenMaximo::cabeceras()) // quién lo hace, para "Usuarios en vivo" del ERP
             ->timeout($this->timeout);
 
         switch ($method) {//TIPOS DE METODOS
@@ -56,6 +56,12 @@ abstract class AbstractPortafolioSender
 			"status" => $dataResponse->status(),
 			"response" => $response,
 		];
+    }
+
+    /** Cabeceras propias de una petición (p. ej. la clave del instalador). */
+    protected function cabecerasExtra(): array
+    {
+        return [];
     }
 
     private function getUrl()
