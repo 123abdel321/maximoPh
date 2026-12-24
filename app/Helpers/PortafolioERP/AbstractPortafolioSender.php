@@ -32,7 +32,7 @@ abstract class AbstractPortafolioSender
                 'Content-Type' => 'application/json',
                 'X-Requested-With' => 'XMLHttpRequest',
                 'Authorization' => $bearerToken,
-            ])
+            ] + OrigenMaximo::cabeceras()) // quién lo hace, para "Usuarios en vivo" del ERP
             ->timeout($this->timeout);
 
         switch ($method) {//TIPOS DE METODOS

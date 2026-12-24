@@ -145,7 +145,8 @@ class PuenteErpController extends Controller
                 'Accept' => 'application/json',
                 'X-Requested-With' => 'XMLHttpRequest',
                 'Authorization' => $empresa->token_api_portafolio,
-            ])->connectTimeout(10)->timeout(120);
+            ] + \App\Helpers\PortafolioERP\OrigenMaximo::cabeceras()) // quién lo hace, para "Usuarios en vivo" del ERP
+                ->connectTimeout(10)->timeout(120);
 
             if (!$request->isMethod('GET')) {
                 $pendiente->withBody($cuerpo, 'application/json');
