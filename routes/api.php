@@ -100,6 +100,13 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
     //SUSCRIPCIÓN DE PORTAFOLIO ERP
     Route::get('suscripcion-erp', [SuscripcionErpController::class, 'show']);
 
+    //DIOSES > RESPALDOS (el controlador además exige ser dios)
+    Route::controller(\App\Http\Controllers\Sistema\RespaldosController::class)->middleware('permission:respaldos read')->group(function () {
+        Route::get('respaldos', 'datos');
+        Route::post('respaldos', 'respaldar')->middleware('throttle:6,1');
+        Route::get('respaldos/{id}/descargar', 'descargar')->whereNumber('id')->middleware('throttle:20,1');
+    });
+
     Route::group(['middleware' => ['clientconnection']], function() {
         //CONSULTAS A PORTAFOLIO ERP
         Route::match(['get', 'post', 'put', 'delete'], 'erp/{ruta}', [PuenteErpController::class, 'reenviar'])->where('ruta', '[a-z\-/]+');

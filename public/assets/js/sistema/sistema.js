@@ -124,6 +124,7 @@ const modulos = {
     'novedades': 'administrativo',
     'email': 'administrativo',
     'notificaciones': 'administrativo',
+    'respaldos': 'dioses',
 }
 
 $('.water').show();

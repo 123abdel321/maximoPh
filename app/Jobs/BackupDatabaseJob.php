@@ -2,213 +2,133 @@
 
 namespace App\Jobs;
 
-use Illuminate\Bus\Queueable;
+use Illuminate\Http\File;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Queue\SerializesModels;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
-use Symfony\Component\HttpFoundation\File\File as SymfonyFile;
+use Symfony\Component\Process\Process;
 
-class BackupDatabaseJob implements ShouldQueue
+/**
+ * Respalda una base en Spaces. Lo corre el comando app:backup:databases, una base a la vez:
+ * no va a la cola, para no hacer todas al mismo tiempo y llevar el servidor al 100%.
+ * Es la misma versión de Portafolio ERP, con la base de Máximo (token_db_maximo) y su carpeta.
+ * Lanza una excepción si el respaldo no quedó completo.
+ */
+class BackupDatabaseJob
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable;
 
-    protected $empresa;
+    public const CARPETA = 'backups-maximoph';
+
+    /** Un respaldo comprimido más liviano que esto es una base vacía o un mysqldump que no exportó nada. */
+    public const MINIMO_BYTES = 2048;
+
     protected $maxBackups = 10;
 
-    public function __construct($empresa)
+    /** @param int|null $idEmpresa null para la base central (clientes) */
+    public function __construct(protected string $db, protected ?int $idEmpresa = null)
     {
-        $this->empresa = $empresa;
     }
 
-    public function handle()
+    public function handle(): int
     {
+        $dir = storage_path('app/temp');
+        if (!is_dir($dir)) mkdir($dir, 0755, true);
+        $nombre = "{$this->db}_" . date('Y_m_d_H_i_s') . '.sql.gz';
+        $archivo = "$dir/$nombre";
+
         try {
-            // 1. Configurar conexión a la BD
-            copyDBConnection('max', $this->empresa->token_db_maximo);
-            setDBInConnection('max', $this->empresa->token_db_maximo);
-
-            // 2. Crear directorio temporal si no existe
-            $tempDir = storage_path('app/temp');
-            if (!File::exists($tempDir)) {
-                File::makeDirectory($tempDir, 0755, true);
+            $this->exportar($archivo);
+            clearstatcache(true, $archivo);
+            $tamano = filesize($archivo);
+            if ($tamano < self::MINIMO_BYTES) {
+                throw new \RuntimeException("El respaldo pesa solo {$tamano} bytes: la base está vacía o no se exportó");
             }
 
-            // 3. Generar nombre de archivo
-            $filename = "{$this->empresa->token_db_maximo}_" . date('Y_m_d_H_i_s') . ".sql.gz";
-            $filePath = $tempDir . '/' . $filename;
-            
-            // 4. Ejecutar mysqldump
-            $dbConfig = config("database.connections.max");
-            $command = sprintf(
-                'mysqldump --host=%s --port=25060 --user=%s --password=%s %s | gzip > %s',
-                escapeshellarg($dbConfig['host']),
-                escapeshellarg($dbConfig['username']),
-                escapeshellarg($dbConfig['password']),
-                escapeshellarg($this->empresa->token_db),
-                escapeshellarg($filePath)
-            );
-            
-            exec($command, $output, $resultCode);
+            // Privado: son los datos completos de una copropiedad
+            $disco = Storage::disk('do_spaces');
+            $ruta = $disco->putFileAs(self::CARPETA, new File($archivo), $nombre, ['visibility' => 'private']);
+            if (!$ruta || $disco->size($ruta) !== $tamano) throw new \RuntimeException('El respaldo no se subió completo a Spaces');
 
-            if ($resultCode !== 0) {
-                throw new \RuntimeException("Falló mysqldump: " . implode("\n", $output));
-            }
+            $this->registrar($nombre, $disco->url($ruta), $tamano);
+            $this->cleanOldBackups(); // solo después de uno bueno, para no quedarse sin respaldos
 
-            // 5. Subir a Digital Ocean Spaces
-            $fileToUpload = new SymfonyFile($filePath);
-            
-            Storage::disk('do_spaces')->putFileAs(
-                'backups-maximoph',
-                $fileToUpload, // Pasar la instancia de archivo, no la facade
-                $filename,
-                ['visibility' => 'public']
-            );
-
-            $fileUrl = Storage::disk('do_spaces')->url("backups-portafolioerp/{$filename}");
-
-            // 6. Registrar en base de datos con manejo de error 1615
-            $this->registerBackupWithRetry($filename, $fileUrl);
-
-            // 7. Limpiar backups antiguos
-            $this->cleanOldBackups();
-
-            // 8. Eliminar archivo temporal
-            File::delete($filePath);
-
-            \Log::info("Backup generado de {$this->empresa->razon_social}");
-
-        } catch (\Exception $e) {
-            \Log::error("Error generando backup: " . $e->getMessage());
+            return $tamano;
+        } finally {
+            if (is_file($archivo)) unlink($archivo);
         }
     }
 
-    protected function registerBackupWithRetry($filename, $url, $maxAttempts = 3)
+    private function exportar(string $archivo): void
     {
-        $attempt = 0;
-        
-        while ($attempt < $maxAttempts) {
+        $c = config('database.connections.' . ($this->idEmpresa ? 'max' : 'clientes'));
+        $opciones = [
+            '--host=' . $c['host'], '--port=' . $c['port'], '--user=' . $c['username'],
+            '--single-transaction', '--quick', // copia consistente sin bloquear las tablas a quien esté trabajando
+            '--no-tablespaces',
+        ];
+        $version = new Process(['mysqldump', '--version']);
+        $version->run();
+        if (!str_contains($version->getOutput(), 'MariaDB')) $opciones[] = '--set-gtid-purged=OFF'; // para poder restaurarlo en otro servidor
+
+        // pipefail: sin él, si mysqldump falla se toma el resultado de gzip y un respaldo vacío pasa por bueno.
+        // nice: cede el procesador a quien esté usando el sistema.
+        $proceso = new Process(
+            ['bash', '-c', 'set -o pipefail; nice -n 19 mysqldump "$@" | nice -n 19 gzip > "$ARCHIVO_RESPALDO"', 'respaldo', ...$opciones, $this->db],
+            null,
+            ['MYSQL_PWD' => (string) $c['password'], 'ARCHIVO_RESPALDO' => $archivo],
+            null,
+            null
+        );
+        $proceso->run();
+        if (!$proceso->isSuccessful()) throw new \RuntimeException('Falló mysqldump: ' . trim($proceso->getErrorOutput()));
+    }
+
+    /** Con reintento por el error 1615 (Prepared statement needs to be re-prepared) de la base administrada. */
+    private function registrar(string $nombre, string $url, int $tamano): void
+    {
+        $this->conReintento(fn () => DB::connection('clientes')->table('backup_empresas')->insert([
+            'id_empresa' => $this->idEmpresa,
+            'url_file' => $url,
+            'file_name' => $nombre,
+            'tamano' => $tamano,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]));
+    }
+
+    protected function cleanOldBackups(): void
+    {
+        $viejos = DB::connection('clientes')->table('backup_empresas')
+            ->when($this->idEmpresa, fn ($q) => $q->where('id_empresa', $this->idEmpresa), fn ($q) => $q->whereNull('id_empresa'))
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->get()
+            ->slice($this->maxBackups);
+
+        $disco = Storage::disk('do_spaces');
+        foreach ($viejos as $backup) {
             try {
-                $attempt++;
-                
-                $now = now();
-                
-                DB::connection('clientes')->table('backup_empresas')->insert([
-                    'id_empresa' => $this->empresa->id,
-                    'url_file' => $url,
-                    'file_name' => $filename,
-                    'created_at' => $now,
-                    'updated_at' => $now
-                ]);
-                
-                // Si llega aquí, tuvo éxito
-                return;
-                
-            } catch (\Exception $e) {
-                if ($attempt >= $maxAttempts) {
-                    \Log::error("Error después de {$maxAttempts} intentos al registrar backup: " . $e->getMessage());
-                    return;
+                if (trim((string) $backup->file_name) !== '') {
+                    $ruta = self::CARPETA . '/' . $backup->file_name;
+                    if ($disco->exists($ruta)) $disco->delete($ruta);
                 }
-                
-                // Verificar si es el error 1615 específico
-                if (strpos($e->getMessage(), 'Prepared statement needs to be re-prepared') !== false) {
-                    \Log::warning("Error 1615 detectado, reintentando registro (intento {$attempt})");
-                    
-                    // Forzar reconexión a la base de datos
-                    DB::connection('clientes')->reconnect();
-                    
-                    // Esperar un momento antes de reintentar
-                    sleep(1);
-                    continue;
-                }
-                
-                // Si es otro error, no reintentar
-                \Log::error("Error diferente al 1615 al registrar backup: " . $e->getMessage());
-                return;
+                $this->conReintento(fn () => DB::connection('clientes')->table('backup_empresas')->where('id', $backup->id)->delete());
+            } catch (\Throwable $e) {
+                Log::error("[Respaldos] No se pudo borrar el respaldo viejo {$backup->id}: " . $e->getMessage());
             }
         }
     }
 
-    protected function cleanOldBackups()
+    private function conReintento(callable $consulta, int $intentos = 3)
     {
-        try {
-            $backups = DB::connection('clientes')
-                ->table('backup_empresas')
-                ->where('id_empresa', $this->empresa->id)
-                ->orderBy('created_at', 'desc')
-                ->get();
-                
-            if ($backups->count() > $this->maxBackups) {
-                // Obtener los IDs de los backups que deben ser eliminados (los más antiguos)
-                $backupsToDelete = $backups->slice($this->maxBackups)->pluck('id');
-                
-                // Eliminar los backups más antiguos
-                foreach ($backupsToDelete as $backupId) {
-                    $backup = $backups->firstWhere('id', $backupId);
-                    if ($backup) {
-                        $this->deleteBackupWithRetry($backup);
-                    }
-                }
-            }
-        } catch (\Exception $e) {
-            \Log::error("Error obteniendo backups antiguos: " . $e->getMessage());
-        }
-    }
-
-    protected function deleteBackupWithRetry($backup, $maxAttempts = 3)
-    {
-        $attempt = 0;
-        
-        while ($attempt < $maxAttempts) {
+        for ($i = 1; ; $i++) {
             try {
-                $attempt++;
-                
-                $path = 'backups-portafolioerp/' . $backup->file_name;
-
-                if (empty(trim($path))) {
-                    \Log::error("Path vacío para backup ID: {$backup->id}");
-                    return;
-                }
-
-                // Eliminar archivo de backup
-                if (Storage::disk('do_spaces')->exists($path)) {
-                    Storage::disk('do_spaces')->delete($path);
-                }
-
-                // Eliminar registro de la base de datos
-                DB::connection('clientes')
-                    ->table('backup_empresas')
-                    ->where('id', $backup->id)
-                    ->delete();
-                
-                // Si llega aquí, tuvo éxito
-                return;
-                
-            } catch (\Exception $e) {
-                if ($attempt >= $maxAttempts) {
-                    \Log::error("Error después de {$maxAttempts} intentos al eliminar backup {$backup->id}: " . $e->getMessage());
-                    return;
-                }
-                
-                // Verificar si es el error 1615 específico
-                if (strpos($e->getMessage(), 'Prepared statement needs to be re-prepared') !== false) {
-                    \Log::warning("Error 1615 detectado, reintentando eliminación (intento {$attempt}) para backup {$backup->id}");
-                    
-                    // Forzar reconexión a la base de datos
-                    DB::connection('clientes')->reconnect();
-                    
-                    // Esperar un momento antes de reintentar
-                    sleep(1);
-                    continue;
-                }
-                
-                // Si es otro error, no reintentar
-                \Log::error("Error diferente al 1615 al eliminar backup {$backup->id}: " . $e->getMessage());
-                return;
+                return $consulta();
+            } catch (\Throwable $e) {
+                if ($i >= $intentos || !str_contains($e->getMessage(), 'Prepared statement needs to be re-prepared')) throw $e;
+                DB::connection('clientes')->reconnect();
+                sleep(1);
             }
         }
     }

@@ -186,6 +186,8 @@ Route::group(['middleware' => ['auth:sanctum']], function () {
 		Route::get('/entorno-ejemplo-pdf', [EntornoController::class, 'ejemploPdf'])->middleware('permission:entorno read');
 		Route::get('/usuarios', [UsuariosController::class, 'index'])->middleware('permission:usuarios read');
 		Route::get('/roles', [RolesController::class, 'index'])->middleware('permission:roles read');
+		//DIOSES
+		Route::get('/respaldos', [\App\Http\Controllers\Sistema\RespaldosController::class, 'index'])->middleware('permission:respaldos read');
 		//INFORMES
 		Route::get('/cartera', [CarteraController::class, 'index'])->middleware('permission:cartera read');
 		Route::get('/facturaciones', [FacturacionController::class, 'indexPdf'])->middleware('permission:facturaciones read');
