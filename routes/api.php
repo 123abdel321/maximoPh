@@ -75,12 +75,13 @@ Route::controller(VisitantesController::class)->group(function () {
     Route::post('visitante', 'create');
 });
 
-Route::controller(ApiController::class)->group(function () {
+// Públicas: entrar y recuperar la clave, con límite de intentos por IP.
+// Ya no hay registro de usuarios ni creación de empresas sin sesión: un script las usó el 2026-12-25
+// para crear empresas gratis (Máximo + Portafolio ERP) sin correo verificado ni pago.
+Route::controller(ApiController::class)->middleware('throttle:10,1')->group(function () {
     Route::get('login', 'login');
-    Route::get('register', 'register');
     Route::post('confirm-pass', 'confirmPass');
     Route::post('validate-code', 'validateCode');
-    Route::post('create-empresa', 'createEmpresa');
     Route::post('validate-email', 'validateEmail');
     Route::post('change-password', 'changePassword');
     
