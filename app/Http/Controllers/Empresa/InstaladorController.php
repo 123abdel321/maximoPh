@@ -243,7 +243,8 @@ class InstaladorController extends Controller
                 'firstname' => $request->nombre_completo_empresa_nueva,
                 'username' => $request->email_empresa_nueva,
                 'email' => $request->email_empresa_nueva,
-                'password' => $request->nit_empresa_nueva,
+                // Nunca el NIT (es público): clave al azar; el dueño pone la suya con «¿Olvidaste tu contraseña?»
+                'password' => \Illuminate\Support\Str::random(40),
 				'address' => $request->direccion_empresa_nueva,
             ]);
 
