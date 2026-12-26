@@ -676,13 +676,13 @@ class UsuariosController extends Controller
             }
 
             // Correo, usuario y contraseña sirven para entrar a todas sus empresas (y al ERP por correo):
-            // si también está en otras empresas, solo él mismo o un dios los cambian.
+            // si también está en otras empresas, solo la misma persona o un dios los cambian.
             $cambiaCorreo = strcasecmp(trim((string) $usuario->email), trim((string) $request->get('email'))) !== 0;
             $cambiaAcceso = $cambiaCorreo || $usuario->username !== $request->get('usuario') || $request->filled('password');
             if ($cambiaAcceso && !$editorDios && $usuario->id !== request()->user()->id) {
                 $enOtras = UsuarioEmpresa::where('id_usuario', $usuario->id)->where('id_empresa', '!=', request()->user()->id_empresa)->exists();
                 if ($enOtras) {
-                    throw new Exception("Este usuario también está en otras empresas: solo él puede cambiar su correo, usuario o contraseña.");
+                    throw new Exception("Este usuario también está en otras empresas: solo esa persona puede cambiar su correo, usuario o contraseña.");
                 }
             }
 
