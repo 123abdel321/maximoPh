@@ -559,7 +559,27 @@ class LoginController extends Controller
                         "message"=>'Error al iniciar sesion en portafolio ERP'
                     ], 422);
                 }
-                $empresaERP = EmpresaERP::where('token_db', $empresaMaximo->token_db_portafolio)->first();
+
+                // La cuenta del ERP se busca por correo: solo se confía en un correo que su dueño verificó.
+                // Si no, un administrador podía ponerle a su usuario el correo de otra persona y entrar al ERP como ella.
+                if (!$userMaximo->email_verified_at) {
+                    logger()->warning('Entrada al ERP negada: correo sin verificar', ['usuario' => $userMaximo->id, 'email' => $userMaximo->email]);
+                    return response()->json([
+                        "success"=>false,
+                        "message"=>'Verifica tu correo antes de entrar a Portafolio ERP: usa «¿Olvidaste tu contraseña?» en el inicio de sesión o pide el correo de bienvenida.'
+                    ], 403);
+                }
+
+                $empresaERP = $empresaMaximo && $empresaMaximo->token_db_portafolio
+                    ? EmpresaERP::where('token_db', $empresaMaximo->token_db_portafolio)->first()
+                    : null;
+                if (!$empresaERP) {
+                    return response()->json([
+                        "success"=>false,
+                        "message"=>'Esta empresa no está unida a una empresa de Portafolio ERP.'
+                    ], 422);
+                }
+
                 $userEmpresaERP = UsuarioEmpresaERP::where('id_usuario', $userPortafolio->id)
                     ->where('id_empresa', $empresaERP->id)
                     ->first();
@@ -572,15 +592,14 @@ class LoginController extends Controller
                         'id_rol' => 1,
                         'estado' => 1,
                     ]);
-                } else if ($userMaximo->rol_maximo != 1 && !$userEmpresaERP) {
-                    logger()->notice('El usuario: '. $userMaximo->email.' ('.$userMaximo->id.') Se agrego permiso de Administrador. '.'En la empresa: '.$empresaERP->razon_social);
-                    $userEmpresaERP = UsuarioEmpresaERP::create([
-                        'id_empresa' => $empresaERP->id,
-                        'id_usuario' => $userPortafolio->id,
-                        'id_rol' => 2,
-                        'estado' => 1,
-                    ]);
-
+                } else if (!$userEmpresaERP) {
+                    // Ya no se crea el acceso al ERP desde aquí: así se coló el 2026-12-25 a empresas ajenas.
+                    // Lo da el administrador de la empresa en Portafolio ERP (Configuración > Usuarios).
+                    logger()->warning('Entrada al ERP negada: sin acceso a la empresa en el ERP', ['usuario' => $userMaximo->id, 'email' => $userMaximo->email, 'empresa_erp' => $empresaERP->id]);
+                    return response()->json([
+                        "success"=>false,
+                        "message"=>'Tu usuario no tiene acceso a esta empresa en Portafolio ERP. Pídele al administrador que te agregue allá.'
+                    ], 403);
                 }
 
                 $userPortafolio->id_empresa = $empresaERP->id;

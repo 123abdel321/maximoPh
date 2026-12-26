@@ -17,9 +17,8 @@ class User extends Authenticatable
 
     protected $connection = 'clientes';
 
+    // Sin 'id' ni 'rol_maximo': ser dios nunca sale de un formulario (se pone a mano en la base)
     protected $fillable = [
-        'id',
-        'rol_maximo',
         'username',
         'firstname',
         'lastname',

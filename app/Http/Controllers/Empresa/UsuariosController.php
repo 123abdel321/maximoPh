@@ -197,12 +197,14 @@ class UsuariosController extends Controller
         $columnSortOrder = $order_arr[0]['dir'];
         $idUsuario = $request->get('id_usuario');
 
-        $esDios = $request->user()['rol_portafolio'];
-        // Consulta base: usuarios que pertenecen a la empresa actual
+        // Un dios ve todo; los demás, solo las empresas que administran
         $empresas = UsuarioEmpresa::with('empresa', 'rol', 'nit')
             ->select(
                 '*'
-            );            
+            )
+            ->when(!$this->esDios($request), fn ($q) => $q->whereIn('id_empresa', UsuarioEmpresa::where('id_usuario', $request->user()->id)
+                ->whereIn('id_rol', [1, 2])
+                ->pluck('id_empresa')));
 
         if ($idUsuario) {
             $empresas->where('id_usuario', $idUsuario);
@@ -276,6 +278,11 @@ class UsuariosController extends Controller
                 throw new Exception("El rol especificado no existe");
             }
 
+            if ($this->esRolDios($rol) && !$this->esDios($request)) {
+                DB::connection('clientes')->rollback();
+                return $this->noPermitido('Solo el equipo de Máximo PH puede dar el rol DIOS.');
+            }
+
             $empresaActualId = request()->user()->id_empresa;
             $empresaActualHash = request()->user()->has_empresa;
             $usuarioCreadorId = request()->user()->id;
@@ -301,6 +308,12 @@ class UsuariosController extends Controller
                     'data' => [],
                     "message" => "El usuario ya existe y está asociado a esta empresa"
                 ], 422);
+            }
+
+            // Un dios entra solo a las empresas que elige; nadie lo agrega ni le cambia los datos desde una empresa
+            if ($usuarioExistente && (int) $usuarioExistente->rol_maximo === 1 && !$this->esDios($request)) {
+                DB::connection('clientes')->rollback();
+                return $this->noPermitido('Ese usuario o correo ya está en uso. Usa otro.');
             }
 
             $usuario = null;
@@ -450,6 +463,11 @@ class UsuariosController extends Controller
 
             $rolGeneral = RolesGenerales::find($request->get('id_rol'));
 
+            if ($this->esRolDios($rolGeneral) && !$this->esDios($request)) {
+                DB::connection('clientes')->rollback();
+                return $this->noPermitido('Solo el equipo de Máximo PH puede dar el rol DIOS.');
+            }
+
             UsuarioEmpresa::updateOrCreate(
                 [
                     'id_usuario' => $request->get('id_usuario'),
@@ -497,6 +515,22 @@ class UsuariosController extends Controller
             ->where('id_empresa', $request->get('id_empresa'))
             ->whereIn('id_rol', [1, 2])
             ->exists();
+    }
+
+    private function esDios(Request $request): bool
+    {
+        return (int) $request->user()->rol_maximo === 1;
+    }
+
+    /** El rol general DIOS trae los menús de Dioses (instalar empresas, respaldos...): solo lo dan los dioses. */
+    private function esRolDios($rol): bool
+    {
+        return $rol && ((int) $rol->id === 1 || strtoupper(trim((string) $rol->nombre)) === 'DIOS');
+    }
+
+    private function noPermitido(string $mensaje)
+    {
+        return response()->json(['success' => false, 'data' => [], 'message' => $mensaje], 403);
     }
 
     public function deleteEmpresas (Request $request)
@@ -629,6 +663,32 @@ class UsuariosController extends Controller
             
             if (!$perteneceEmpresa) {
                 throw new Exception("No tienes permisos para editar este usuario");
+            }
+
+            $editorDios = $this->esDios($request);
+            if (!$editorDios && (int) $usuario->rol_maximo === 1) {
+                throw new Exception("Este usuario es del equipo de Máximo PH: no se puede editar desde una empresa.");
+            }
+
+            $rolActual = UsuarioEmpresa::where('id_usuario', $usuario->id)->where('id_empresa', request()->user()->id_empresa)->value('id_rol');
+            if (!$editorDios && $this->esRolDios($rol) && (int) $rolActual !== (int) $rol->id) {
+                throw new Exception("Solo el equipo de Máximo PH puede dar el rol DIOS.");
+            }
+
+            // Correo, usuario y contraseña sirven para entrar a todas sus empresas (y al ERP por correo):
+            // si también está en otras empresas, solo él mismo o un dios los cambian.
+            $cambiaCorreo = strcasecmp(trim((string) $usuario->email), trim((string) $request->get('email'))) !== 0;
+            $cambiaAcceso = $cambiaCorreo || $usuario->username !== $request->get('usuario') || $request->filled('password');
+            if ($cambiaAcceso && !$editorDios && $usuario->id !== request()->user()->id) {
+                $enOtras = UsuarioEmpresa::where('id_usuario', $usuario->id)->where('id_empresa', '!=', request()->user()->id_empresa)->exists();
+                if ($enOtras) {
+                    throw new Exception("Este usuario también está en otras empresas: solo él puede cambiar su correo, usuario o contraseña.");
+                }
+            }
+
+            // Un correo nuevo queda sin verificar hasta que su dueño entre con el enlace de bienvenida o recupere la clave
+            if ($cambiaCorreo) {
+                $usuario->email_verified_at = null;
             }
 
             // Actualizar datos del usuario

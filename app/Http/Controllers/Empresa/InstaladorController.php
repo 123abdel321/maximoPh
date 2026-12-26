@@ -413,21 +413,20 @@ class InstaladorController extends Controller
 
     public function comboEmpresas(Request $request)
     {
+        // Solo id y nombre (nunca las bases ni tokens). Un dios ve todas; los demás, las que administran.
         $empresas = Empresa::select(
-            \DB::raw('*'),
+            'id', 'nit', 'razon_social', 'nombre',
             \DB::raw("CONCAT(nit, ' - ', razon_social) as text")
-        );
+        )->when((int) $request->user()->rol_maximo !== 1, fn ($q) => $q->whereIn('id', \App\Models\Empresa\UsuarioEmpresa::where('id_usuario', $request->user()->id)
+            ->whereIn('id_rol', [1, 2])
+            ->pluck('id_empresa')));
 
-        if ($request->get("search")) {
-            $empresas->where('razon_social', 'LIKE', '%' . $request->get("search") . '%')
-                ->orWhere('nombre', 'LIKE', '%' . $request->get("search") . '%')
-                ->orWhere('nit', 'LIKE', '%' . $request->get("search") . '%');
-        }
-
-        if ($request->get("q")) {
-            $empresas->where('razon_social', 'LIKE', '%' . $request->get("q") . '%')
-                ->orWhere('nombre', 'LIKE', '%' . $request->get("q") . '%')
-                ->orWhere('nit', 'LIKE', '%' . $request->get("q") . '%');
+        $buscar = trim((string) ($request->get('search') ?: $request->get('q')));
+        if ($buscar !== '') {
+            $like = '%' . $buscar . '%';
+            $empresas->where(fn ($w) => $w->where('razon_social', 'LIKE', $like)
+                ->orWhere('nombre', 'LIKE', $like)
+                ->orWhere('nit', 'LIKE', $like));
         }
 
         return $empresas->paginate(40);
