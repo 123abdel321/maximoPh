@@ -60,6 +60,21 @@ const headers = {
 
 const headersERP = headers;
 
+// PDF de un recibo de Portafolio ERP: el enlace lo firma nuestro servidor (sin firma el ERP no lo abre).
+// La ventana se abre antes de pedirlo para que el navegador no la bloquee.
+function abrirReciboErp(id) {
+    const ventana = window.open('', '_blank');
+    $.ajax({ url: base_url + 'erp-recibo-enlace', method: 'GET', headers: headers, dataType: 'json', data: { id: id } })
+        .done((res) => {
+            if (res.success && ventana) ventana.location = base_web_erp + res.url;
+            else if (ventana) ventana.close();
+        })
+        .fail((err) => {
+            if (ventana) ventana.close();
+            if (typeof agregarToast === 'function') agregarToast('error', 'No se abrió el recibo', err?.responseJSON?.message || 'Intenta de nuevo.');
+        });
+}
+
 const medidasSwiper = [
     'translate3d(calc(13% - 480px), 0px, -200px) rotateZ(4deg) scale(1);',
     'translate3d(calc(17.25% - 720px), 0px, -300px) rotateZ(6deg) scale(1);',

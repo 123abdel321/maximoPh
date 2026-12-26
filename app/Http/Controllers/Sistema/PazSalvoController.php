@@ -102,6 +102,12 @@ class PazSalvoController extends Controller
         // return view('pdf.facturacion.facturaciones', $data);
     }
 
+    /** Firma del enlace público (QR del paz y salvo). */
+    public static function firma($idEmpresa, $idNit): string
+    {
+        return substr(hash_hmac('sha256', 'paz-y-salvo|' . (int) $idEmpresa . '|' . (int) $idNit, (string) config('app.key')), 0, 32);
+    }
+
     public function showPdfPublico(Request $request)
     {
         $idEmpresa = $request->code1;
@@ -115,6 +121,10 @@ class PazSalvoController extends Controller
 
         $idEmpresa = base64_decode($request->code1);
         $idNit = base64_decode($request->code2);
+
+        if (!hash_equals(self::firma($idEmpresa, $idNit), (string) $request->code3)) {
+            return response()->json(['message' => 'El enlace no es válido. Escanea el código del paz y salvo más reciente.'], 403);
+        }
 
         $empresa = Empresa::where('id', $idEmpresa)->first();
         

@@ -72,7 +72,7 @@ Route::post('/mailgun/notification', [SendGridWebhookController::class, 'handle'
 Route::post('/whatsapp/status_callback', [WhatsappWebhookController::class, 'handle']);
 
 Route::controller(VisitantesController::class)->group(function () {
-    Route::post('visitante', 'create');
+    Route::post('visitante', 'create')->middleware('throttle:30,1');
 });
 
 // Públicas: entrar y recuperar la clave, con límite de intentos por IP.
@@ -110,6 +110,7 @@ Route::group(['middleware' => ['auth:sanctum']], function() {
 
     Route::group(['middleware' => ['clientconnection']], function() {
         //CONSULTAS A PORTAFOLIO ERP
+        Route::get('erp-recibo-enlace', [PuenteErpController::class, 'enlaceRecibo'])->middleware('throttle:60,1');
         Route::match(['get', 'post', 'put', 'delete'], 'erp/{ruta}', [PuenteErpController::class, 'reenviar'])->where('ruta', '[a-z\-/]+');
         //ACEPTAR TERMINOS & CONDICIONES
         

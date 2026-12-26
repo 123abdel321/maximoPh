@@ -41,6 +41,18 @@ class ClientConnection
             ], 401);
         }
         
+        // has_empresa solo dice cuál eligió: debe ser una empresa suya (o ser dios)
+        if ((int) $user->rol_maximo !== 1
+            && !\App\Models\Empresa\UsuarioPermisos::where('id_user', $user->id)->where('id_empresa', $empresa->id)->exists()
+            && !\App\Models\Empresa\UsuarioEmpresa::where('id_usuario', $user->id)->where('id_empresa', $empresa->id)->exists()) {
+            \Log::warning('Acceso negado a una empresa ajena', ['usuario' => $user->id, 'email' => $user->email, 'empresa' => $empresa->id, 'ruta' => $request->path(), 'ip' => $request->ip()]);
+            $user->forceFill(['has_empresa' => null])->save();
+            return response()->json([
+                "success" => false,
+                "message" => "No tienes acceso a esta empresa. Selecciona una de tus empresas.",
+            ], 403);
+        }
+
         $desiredDbMax = $empresa->token_db_maximo;
         $desiredDbSam = $empresa->token_db_portafolio;
         

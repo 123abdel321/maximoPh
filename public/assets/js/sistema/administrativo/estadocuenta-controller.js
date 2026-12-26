@@ -251,12 +251,7 @@ channelEstadoCuenta.bind('notificaciones', function(data) {
 });
 
 $(document).on('click', '.imprimir-recibo', function () {
-    var id = this.id.split('_')[1];
-    var url = base_web_erp + 'recibos-print';
-    url+= '?token_db='+localStorage.getItem("token_db_portafolio");
-    url+= '&id='+id;
-
-    window.open(url, '_blank');
+    abrirReciboErp(this.id.split('_')[1]);
 });
 
 $(document).on('click', '#generatePagoEstadoCuenta', function () {

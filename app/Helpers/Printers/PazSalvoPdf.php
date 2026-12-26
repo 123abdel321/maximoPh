@@ -74,7 +74,9 @@ class PazSalvoPdf extends AbstractPrinterPdf
         $baseUrl = config('app.url');
         $idEmpresa = base64_encode($this->empresa->id);
         $idNit = base64_encode($getNit->id);
-        $urlValidarArchivo = "{$baseUrl}/paz-y-salvo-publico?code1={$idEmpresa}&code2={$idNit}";
+        // code3 firma el enlace: sin ella, cambiando los números se veía el paz y salvo de cualquier residente
+        $firmaPaz = \App\Http\Controllers\Sistema\PazSalvoController::firma($this->empresa->id, $getNit->id);
+        $urlValidarArchivo = "{$baseUrl}/paz-y-salvo-publico?code1={$idEmpresa}&code2={$idNit}&code3={$firmaPaz}";
 
         $razonSocial = $this->empresa->razon_social;
         $fechaEmicion = Carbon::now()->format('Y-m-d');

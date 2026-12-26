@@ -217,6 +217,32 @@ class PuenteErpController extends Controller
         ];
     }
 
+    /**
+     * Enlace al PDF público de un recibo en Portafolio ERP (recibos-print). Va firmado con la clave de la
+     * entrada directa (ERP_SSO_SECRET = MAXIMO_SSO_SECRET del ERP): sin firma, cualquiera que supiera el nombre
+     * de la base podía bajar todos los recibos cambiando el número.
+     */
+    public function enlaceRecibo(Request $request)
+    {
+        $usuario = $request->user();
+        if (!$usuario->canAny(['recibo read', 'estado_cuenta read', 'pagotransferencia read'])) {
+            return $this->error('No tienes permiso para ver recibos.', 403);
+        }
+
+        $id = (int) $request->get('id');
+        $empresa = Empresa::where('token_db_maximo', $usuario->has_empresa)->first();
+        $secreto = (string) config('services.erp_sso.secreto');
+        if ($id <= 0 || !$empresa || !$empresa->token_db_portafolio || $secreto === '') {
+            return $this->error('No se pudo preparar el recibo.', 422);
+        }
+
+        return response()->json(['success' => true, 'url' => 'recibos-print?' . http_build_query([
+            'token_db' => base64_encode($empresa->token_db_portafolio),
+            'id' => $id,
+            'firma' => hash_hmac('sha256', $empresa->token_db_portafolio . '|' . $id, $secreto),
+        ])]);
+    }
+
     private function error(string $mensaje, int $estado)
     {
         return response()->json(['success' => false, 'data' => [], 'message' => $mensaje], $estado);

@@ -395,7 +395,7 @@
 
             agregarToast('exito', editando ? 'Recibo actualizado' : 'Recibo creado', `Recibo ${res.consecutivo} por ${pesos(t.recibe)}`, true);
             cancelar();
-            if (res.impresion) window.open(base_web_erp + 'recibos-print?token_db=' + encodeURIComponent(tokenDbPortafolio) + '&id=' + res.impresion, '_blank');
+            if (res.impresion) abrirReciboErp(res.impresion);
         }).fail((err) => {
             estado.guardando = false;
             refrescar();

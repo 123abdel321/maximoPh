@@ -28,6 +28,16 @@ class ClientConnectionWeb
 
 		$empresa = Empresa::where('token_db_maximo', $user->has_empresa)->first();
 
+        // has_empresa solo dice cuál eligió: debe ser una empresa suya (o ser dios)
+        $suya = $empresa && ((int) $user->rol_maximo === 1
+            || \App\Models\Empresa\UsuarioPermisos::where('id_user', $user->id)->where('id_empresa', $empresa->id)->exists()
+            || \App\Models\Empresa\UsuarioEmpresa::where('id_usuario', $user->id)->where('id_empresa', $empresa->id)->exists());
+        if (!$suya) {
+            \Log::warning('Acceso negado a una empresa ajena', ['usuario' => $user->id, 'email' => $user->email, 'base' => $user->has_empresa, 'ruta' => $request->path(), 'ip' => $request->ip()]);
+            $user->forceFill(['has_empresa' => null])->save();
+            return redirect(RouteServiceProvider::SELECT_EMPRESA);
+        }
+
         // Cerrar la conexión max actual si existe
         if (DB::connection('max')->getDatabaseName() !== $empresa->token_db_maximo) {
             DB::purge('max'); // Cierra la conexión actual
