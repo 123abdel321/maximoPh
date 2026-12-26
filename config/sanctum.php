@@ -48,6 +48,9 @@ return [
 
     'expiration' => null,
 
+    // Días sin usarse tras los que una sesión de persona (web_token, api_token) deja de servir (AppServiceProvider)
+    'inactividad_dias' => (int) env('SESIONES_INACTIVIDAD_DIAS', 30),
+
     /*
     |--------------------------------------------------------------------------
     | Token Prefix

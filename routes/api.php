@@ -79,7 +79,8 @@ Route::controller(VisitantesController::class)->group(function () {
 // Ya no hay registro de usuarios ni creación de empresas sin sesión: un script las usó el 2026-12-25
 // para crear empresas gratis (Máximo + Portafolio ERP) sin correo verificado ni pago.
 Route::controller(ApiController::class)->middleware('throttle:10,1')->group(function () {
-    Route::get('login', 'login');
+    // POST: la clave va en el cuerpo. GET queda un tiempo por si alguna app vieja lo usa (se anota en el log)
+    Route::match(['get', 'post'], 'login', 'login');
     Route::post('confirm-pass', 'confirmPass');
     Route::post('validate-code', 'validateCode');
     Route::post('validate-email', 'validateEmail');

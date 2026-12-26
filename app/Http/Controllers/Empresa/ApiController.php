@@ -49,6 +49,11 @@ class ApiController extends Controller
 
     public function login(Request $request)
     {
+        // Con GET la clave viaja en la URL y queda en los logs de nginx y Cloudflare: se anota para saber quién lo usa
+        if ($request->isMethod('get')) {
+            logger()->warning('api/login por GET (la clave queda en la URL)', ['ip' => $request->ip(), 'agente' => mb_substr((string) $request->userAgent(), 0, 120)]);
+        }
+
         $credenciales1 = ['email' => $request->email, 'password' => $request->password];
         $credenciales2 = ['username' => $request->email, 'password' => $request->password];
 

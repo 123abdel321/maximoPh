@@ -50,6 +50,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        // Las sesiones de personas (página y api/login) dejan de servir si no se usan en estos días:
+        // una llave olvidada o robada ya no vale para siempre. Las de otros sistemas no se tocan.
+        \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(function ($llave, bool $valida) {
+            if (!$valida || !in_array($llave->name, ['web_token', 'api_token'], true)) return $valida;
+            $ultimoUso = $llave->last_used_at ?? $llave->created_at;
+            return $ultimoUso && $ultimoUso->gt(now()->subDays(max(1, (int) config('sanctum.inactividad_dias', 30))));
+        });
         Message::observe(MessageObserver::class);
 
         // Los workers viven días: si no cierran sus conexiones (clientes, max, sam...) quedan abiertas
